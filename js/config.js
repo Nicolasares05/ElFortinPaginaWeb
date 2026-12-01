@@ -8,8 +8,8 @@ window.FORTIN_CONFIG = {
   // --- Supabase (base de datos + imágenes + login del panel) ---
   // Si dejás estos dos campos vacíos, la página funciona en "MODO DEMO":
   // los productos se guardan solo en tu navegador (ideal para mostrarle al cliente).
-  supabaseUrl: "",      // ej: "https://abcdefgh.supabase.co"
-  supabaseAnonKey: "",  // la "anon public key" de Supabase (es pública, no es secreta)
+  supabaseUrl: "https://javsusjbyfqyckhpukyg.supabase.co",
+  supabaseAnonKey: "sb_publishable_11xd398Sou9Fj9mcEDOThA_zuyLxFto", // clave pública ("publishable"): puede ir en la página
   storageBucket: "productos",
 
   // --- Datos del negocio ---
