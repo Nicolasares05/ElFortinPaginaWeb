@@ -494,6 +494,67 @@
     });
   });
 
+  // ---------- Copia de seguridad en Excel ----------
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("No se pudo cargar el generador de Excel. Revisá la conexión."));
+      document.head.appendChild(s);
+    });
+  }
+  $("#excelBtn").addEventListener("click", async () => {
+    const btn = $("#excelBtn");
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner spinner--dark"></span> Preparando...`;
+    try {
+      if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+      const [items, brandsAll] = await Promise.all([
+        API.exportProducts((n) => { btn.innerHTML = `<span class="spinner spinner--dark"></span> ${fmtN(n)} productos...`; }),
+        API.listBrands().catch(() => []),
+      ]);
+      const yes = (v) => (v ? "Sí" : "No");
+      const num = (v) => (v === null || v === undefined || v === "" ? "" : Number(v));
+      const img = (u) => (!u ? "" : u.startsWith("data:") ? "(imagen de ejemplo)" : u);
+      const rows = items.map((p) => ({
+        "Sección": API.SECTIONS[p.section] || p.section || "",
+        "Categoría": p.category || "",
+        "Marca": p.brand || "",
+        "Nombre": p.name || "",
+        "Precio": num(p.price),
+        "En promo": yes(p.promo),
+        "Precio promo": num(p.promo_price),
+        "Destacado": yes(p.featured),
+        "Disponible": yes(p.available !== false),
+        "Descripción": p.description || "",
+        "Foto": img(p.image_url),
+        "Creado": p.created_at ? new Date(p.created_at).toLocaleString("es-AR") : "",
+        "ID": p.id,
+      }));
+      const brandRows = brandsAll.map((b) => ({
+        "Sección": API.SECTIONS[b.section] || b.section, "Categoría": b.category, "Marca": b.name,
+      }));
+      const X = window.XLSX;
+      const wb = X.utils.book_new();
+      const ws = X.utils.json_to_sheet(rows.length ? rows : [{ "Sección": "", "Categoría": "", "Marca": "", "Nombre": "(sin productos)" }]);
+      ws["!cols"] = [12, 18, 16, 40, 10, 9, 12, 10, 10, 50, 40, 18, 38].map((w) => ({ wch: w }));
+      ws["!autofilter"] = { ref: ws["!ref"] };
+      X.utils.book_append_sheet(wb, ws, "Productos");
+      const wb2 = X.utils.json_to_sheet(brandRows.length ? brandRows : [{ "Sección": "", "Categoría": "", "Marca": "(sin marcas)" }]);
+      wb2["!cols"] = [{ wch: 12 }, { wch: 22 }, { wch: 22 }];
+      X.utils.book_append_sheet(wb, wb2, "Marcas");
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      X.writeFile(wb, `elfortin-productos-${stamp}.xlsx`);
+      toast(`Excel descargado: ${fmtN(items.length)} productos ✔`);
+    } catch (err) {
+      toast("No se pudo generar el Excel: " + errMsg(err), "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+
   // ---------- Marcas ----------
   const brandModal = $("#brandModal"), mf = $("#brandForm");
   let brandFacets = { libreria: [], regaleria: [] };

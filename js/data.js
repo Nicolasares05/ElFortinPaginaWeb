@@ -327,6 +327,22 @@
       await sb.storage.from(cfg.storageBucket).remove([decodeURIComponent(url.slice(i + marker.length))]);
     },
 
+    /** Todos los productos (para la copia en Excel). Trae de a 1000. */
+    async exportProducts(onProgress) {
+      if (isDemo) return demoLoad();
+      const cols = "id,section,category,brand,name,description,price,promo,promo_price,featured,available,image_url,created_at";
+      const all = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from("products").select(cols)
+          .order("created_at", { ascending: true }).order("id").range(from, from + 999);
+        if (error) throw error;
+        all.push(...data);
+        if (onProgress) onProgress(all.length);
+        if (data.length < 1000) break;
+      }
+      return all;
+    },
+
     // --- Marcas (lista de marcas por sección y categoría) ---
     async listBrands() {
       if (isDemo) {

@@ -176,3 +176,5 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
 .pw-toggle .pw-eye-off { display: none; }
 .pw-toggle[aria-pressed="true"] .pw-eye { display: none; }
 .pw-toggle[aria-pressed="true"] .pw-eye-off { display: block; }
+
+.spinner--dark { border-color: rgba(31,60,143,.25); border-top-color: var(--blue-700); }

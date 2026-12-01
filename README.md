@@ -12,6 +12,7 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
   - **Carrito** que se guarda en el navegador; elegís forma de pago y se envía el pedido armado por WhatsApp.
 - **Panel** (`admin.html`): login, alta/edición/borrado de productos con foto, sección, categoría, marca, precio, promo (con precio especial), destacado y stock. La lista carga de a 50 con buscador y filtros.
 - **Agregar marca**: botón *“+ Agregar marca”* en el panel. Se cargan las marcas por sección y categoría (ej: Librería › Biromes › BIC), se ven agrupadas con cuántos productos tiene cada una y se pueden quitar. Al crear un producto aparecen como sugerencia.
+- **Descargar Excel**: botón *“⬇ Descargar Excel”* en el panel. Baja un `.xlsx` con todos los productos (hoja *Productos*) y las marcas (hoja *Marcas*). Sirve como copia de seguridad: el plan gratis de Supabase no tiene backups descargables.
 - **Actualizar precios en masa**: botón *“% Actualizar precios”*: por marca, categoría, toda la librería, toda la regalería o todo. Vista previa, confirmación, historial y **Deshacer**. También ajusta el precio de promo.
 - **Tecnología**: HTML, CSS y JavaScript puros, sin compilar nada. Datos, fotos y login en [Supabase](https://supabase.com) (plan gratis alcanza para ~10.000 productos; ver "Capacidad").
 
