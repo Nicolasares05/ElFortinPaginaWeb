@@ -11,13 +11,14 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
   - **Tienda** separada en **Librería** y **Regalería** → categorías → marcas, con buscador (sin importar tildes) y orden por precio. Carga de a 24 productos con "Ver más": pensada para ~10.000 productos.
   - **Carrito** que se guarda en el navegador; elegís forma de pago y se envía el pedido armado por WhatsApp.
 - **Panel** (`admin.html`): login, alta/edición/borrado de productos con foto, sección, categoría, marca, precio, promo (con precio especial), destacado y stock. La lista carga de a 50 con buscador y filtros.
+- **Agregar marca**: botón *“+ Agregar marca”* en el panel. Se cargan las marcas por sección y categoría (ej: Librería › Biromes › BIC), se ven agrupadas con cuántos productos tiene cada una y se pueden quitar. Al crear un producto aparecen como sugerencia.
 - **Actualizar precios en masa**: botón *“% Actualizar precios”*: por marca, categoría, toda la librería, toda la regalería o todo. Vista previa, confirmación, historial y **Deshacer**. También ajusta el precio de promo.
 - **Tecnología**: HTML, CSS y JavaScript puros, sin compilar nada. Datos, fotos y login en [Supabase](https://supabase.com) (plan gratis alcanza para ~10.000 productos; ver "Capacidad").
 
 ## Pendiente del cliente
 
 - [ ] **WhatsApp de compras** (el del carrito): `business.whatsapp` en `js/config.js`.
-- [ ] **Marcas** de cada categoría de librería (se cargan desde el panel).
+- [ ] **Marcas** de cada categoría de librería (se cargan desde el panel con “+ Agregar marca”).
 - [ ] Dirección, horarios, Instagram y Facebook (`js/config.js`).
 - [ ] Dominio.
 

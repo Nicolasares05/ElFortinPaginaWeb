@@ -108,6 +108,24 @@
   const DEMO_KEY = "fortin_demo_products_v4";
   const DEMO_SESSION = "fortin_demo_session";
   const DEMO_BATCHES = "fortin_demo_batches_v2";
+  const DEMO_BRANDS = "fortin_demo_brands_v1";
+  function brandsLoad() {
+    try {
+      const raw = localStorage.getItem(DEMO_BRANDS);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignorar */ }
+    // Al principio: las marcas de los productos de ejemplo
+    const m = new Map();
+    SEED.filter((p) => p.brand && p.category).forEach((p) => {
+      const k = [p.section, p.category.toLowerCase(), p.brand.toLowerCase()].join("|");
+      if (!m.has(k)) m.set(k, { id: "brand-" + m.size, section: p.section, category: p.category, name: p.brand });
+    });
+    return [...m.values()];
+  }
+  function brandsSave(list) {
+    try { localStorage.setItem(DEMO_BRANDS, JSON.stringify(list)); }
+    catch (e) { throw new Error("No se pudo guardar en modo demo."); }
+  }
 
   function demoLoad() {
     try {
@@ -309,6 +327,47 @@
       await sb.storage.from(cfg.storageBucket).remove([decodeURIComponent(url.slice(i + marker.length))]);
     },
 
+    // --- Marcas (lista de marcas por sección y categoría) ---
+    async listBrands() {
+      if (isDemo) {
+        return brandsLoad().sort((a, b) =>
+          a.category.localeCompare(b.category, "es") || a.name.localeCompare(b.name, "es"));
+      }
+      const { data, error } = await sb.from("brands").select("id,section,category,name")
+        .order("category").order("name");
+      if (error) throw error;
+      return data;
+    },
+
+    async createBrand({ section, category, name }) {
+      section = SECTIONS[section] ? section : "libreria";
+      category = String(category || "").trim();
+      name = String(name || "").trim();
+      if (!category) throw new Error("Falta la categoría.");
+      if (!name) throw new Error("Falta el nombre de la marca.");
+      const dup = "Esa marca ya está cargada en esa categoría.";
+      if (isDemo) {
+        const list = brandsLoad();
+        if (list.some((b) => b.section === section && same(b.category, category) && same(b.name, name))) throw new Error(dup);
+        const item = { id: uid(), section, category, name };
+        list.push(item);
+        brandsSave(list);
+        return item;
+      }
+      const { data, error } = await sb.from("brands").insert({ section, category, name }).select().single();
+      if (error) throw (error.code === "23505" ? new Error(dup) : error);
+      return data;
+    },
+
+    async deleteBrand(id) {
+      if (isDemo) {
+        brandsSave(brandsLoad().filter((b) => b.id !== id));
+        return;
+      }
+      const { error } = await sb.from("brands").delete().eq("id", id);
+      if (error) throw error;
+    },
+
     // --- Actualización masiva de precios ---
     async priceFacets() {
       if (isDemo) {
@@ -421,7 +480,7 @@
     },
 
     async resetDemo() {
-      try { localStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_BATCHES); } catch (e) { /* ignorar */ }
+      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
     },
   };
 

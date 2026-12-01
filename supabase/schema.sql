@@ -70,6 +70,19 @@ create policy "Fotos: admin edita" on storage.objects for update to authenticate
 drop policy if exists "Fotos: admin borra" on storage.objects;
 create policy "Fotos: admin borra" on storage.objects for delete to authenticated using (bucket_id = 'productos');
 
+-- Marcas cargadas desde el panel ("+ Agregar marca"), por sección y categoría
+create table if not exists public.brands (
+  id         uuid primary key default gen_random_uuid(),
+  section    text not null check (section in ('libreria', 'regaleria')),
+  category   text not null check (char_length(category) between 1 and 60),
+  name       text not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists brands_unique_idx on public.brands (section, lower(category), lower(name));
+alter table public.brands enable row level security;
+drop policy if exists "Admin marcas" on public.brands;
+create policy "Admin marcas" on public.brands for all to authenticated using (true) with check (true);
+
 -- =========================================================
 -- 4) Catálogo: búsqueda paginada (pensado para 10.000+ productos)
 -- =========================================================

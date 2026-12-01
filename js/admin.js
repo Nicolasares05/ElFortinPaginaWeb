@@ -150,16 +150,29 @@
   });
 
   // Sugerencias de categoría y marca según la sección elegida
+  // (combina las marcas cargadas con "Agregar marca" y las que ya usan los productos)
   let formFacets = [];
+  let brandList = [];
+  const uniq = (arr) => [...new Map(arr.filter(Boolean).map((v) => [v.toLowerCase(), v])).values()]
+    .sort((a, b) => a.localeCompare(b, "es"));
   async function loadFormFacets() {
-    try { formFacets = await API.catalogFacets(form.section.value); } catch (e) { formFacets = []; }
-    $("#cats").innerHTML = formFacets.map((c) => `<option value="${esc(c.name)}">`).join("");
+    const section = form.section.value;
+    const [fac, br] = await Promise.all([
+      API.catalogFacets(section).catch(() => []),
+      API.listBrands().catch(() => []),
+    ]);
+    formFacets = fac;
+    brandList = br;
+    const cats = uniq([...fac.map((c) => c.name), ...br.filter((b) => b.section === section).map((b) => b.category)]);
+    $("#cats").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
     fillBrandSuggestions();
   }
   function fillBrandSuggestions() {
-    const cat = formFacets.find((c) => c.name.toLowerCase() === form.category.value.trim().toLowerCase());
-    const brands = cat ? cat.brands : [...new Map(formFacets.flatMap((c) => c.brands).map((b) => [b.name.toLowerCase(), b])).values()];
-    $("#brands").innerHTML = brands.map((b) => `<option value="${esc(b.name)}">`).join("");
+    const section = form.section.value;
+    const cat = form.category.value.trim().toLowerCase();
+    const fromProducts = formFacets.filter((c) => !cat || c.name.toLowerCase() === cat).flatMap((c) => c.brands.map((b) => b.name));
+    const fromList = brandList.filter((b) => b.section === section && (!cat || b.category.toLowerCase() === cat)).map((b) => b.name);
+    $("#brands").innerHTML = uniq([...fromList, ...fromProducts]).map((b) => `<option value="${esc(b)}">`).join("");
   }
 
   // ---------- Editor ----------
@@ -204,6 +217,7 @@
   $("#newBtn").addEventListener("click", () => openEditor());
   form.section.addEventListener("change", loadFormFacets);
   form.category.addEventListener("change", fillBrandSuggestions);
+  form.category.addEventListener("input", fillBrandSuggestions);
   form.promo.addEventListener("change", () => {
     $("#promoPriceWrap").hidden = !form.promo.checked;
     if (form.promo.checked) form.promo_price.focus();
@@ -214,6 +228,7 @@
     if (!$("#confirm").hidden) closeConfirm();
     else if (!$("#editor").hidden) closeEditor();
     else if (!$("#bulk").hidden) closeBulk();
+    else if (!$("#brandModal").hidden) closeBrands();
   });
 
   // Imagen
@@ -467,6 +482,106 @@
       },
     });
   });
+
+  // ---------- Marcas ----------
+  const brandModal = $("#brandModal"), mf = $("#brandForm");
+  let brandFacets = { libreria: [], regaleria: [] };
+  let lastAddedBrand = null;
+
+  async function openBrands() {
+    $("#brandError").textContent = "";
+    mf.brand.value = "";
+    if (!mf.category.value) mf.section.value = $("#fSection").value || "libreria";
+    brandModal.hidden = false;
+    document.body.classList.add("no-scroll");
+    await renderBrands(true);
+    (mf.category.value ? mf.brand : mf.category).focus();
+  }
+  function closeBrands() { brandModal.hidden = true; document.body.classList.remove("no-scroll"); }
+
+  async function renderBrands(reloadFacets) {
+    const section = mf.section.value;
+    if (reloadFacets) {
+      const [lib, reg] = await Promise.all([
+        API.catalogFacets("libreria").catch(() => []),
+        API.catalogFacets("regaleria").catch(() => []),
+      ]);
+      brandFacets = { libreria: lib, regaleria: reg };
+    }
+    try { brandList = await API.listBrands(); } catch (e) { brandList = []; }
+    const facs = brandFacets[section] || [];
+    const count = (cat, name) => {
+      const c = facs.find((x) => x.name.toLowerCase() === cat.toLowerCase());
+      const b = c && c.brands.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      return b ? b.total : 0;
+    };
+    const mine = brandList.filter((b) => b.section === section);
+    const cats = uniq([...mine.map((b) => b.category), ...facs.map((c) => c.name)]);
+    $("#brandCats").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
+    $("#brandListTitle").textContent = `Marcas cargadas en ${API.SECTIONS[section]} (${mine.length})`;
+    if (!mine.length) {
+      $("#brandList").innerHTML = `<p class="muted">Todavía no hay marcas cargadas en ${API.SECTIONS[section].toLowerCase()}.</p>`;
+      return;
+    }
+    const groups = new Map();
+    mine.forEach((b) => {
+      const k = b.category.toLowerCase();
+      if (!groups.has(k)) groups.set(k, { name: b.category, items: [] });
+      groups.get(k).items.push(b);
+    });
+    $("#brandList").innerHTML = [...groups.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, "es"))
+      .map((g) => `
+        <div class="bl-group">
+          <h4>${esc(g.name)} <small>· ${g.items.length} ${g.items.length === 1 ? "marca" : "marcas"}</small></h4>
+          <div class="bl-chips">${g.items.sort((a, b) => a.name.localeCompare(b.name, "es")).map((b) => {
+            const n = count(g.name, b.name);
+            return `<span class="bl-chip ${lastAddedBrand === b.id ? "is-new" : ""}">${esc(b.name)}
+              <small>${n} ${n === 1 ? "producto" : "productos"}</small>
+              <button type="button" data-bdel="${esc(b.id)}" aria-label="Quitar la marca ${esc(b.name)} de ${esc(g.name)}" title="Quitar">✕</button></span>`;
+          }).join("")}</div>
+        </div>`).join("");
+  }
+
+  mf.section.addEventListener("change", () => { mf.category.value = ""; renderBrands(false); });
+  mf.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#brandError").textContent = "";
+    if (!mf.category.value.trim()) { $("#brandError").textContent = "Escribí o elegí la categoría (ej: Biromes)."; mf.category.focus(); return; }
+    if (!mf.brand.value.trim()) { $("#brandError").textContent = "Escribí el nombre de la marca (ej: BIC)."; mf.brand.focus(); return; }
+    const btn = $("#brandSave");
+    btn.disabled = true;
+    try {
+      const b = await API.createBrand({ section: mf.section.value, category: mf.category.value, name: mf.brand.value });
+      lastAddedBrand = b.id;
+      toast(`Marca "${b.name}" agregada a ${b.category} ✔`);
+      mf.brand.value = "";
+      await renderBrands(false);
+      mf.brand.focus();
+    } catch (err) {
+      $("#brandError").textContent = errMsg(err);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("#brandList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-bdel]");
+    if (!btn) return;
+    const b = brandList.find((x) => String(x.id) === btn.dataset.bdel);
+    if (!b) return;
+    askConfirm({
+      title: `¿Quitar la marca "${b.name}" de ${b.category}?`,
+      text: "Deja de aparecer como sugerencia. Los productos que ya tienen esta marca no se modifican.",
+      ok: "Quitar marca",
+      run: async () => {
+        await API.deleteBrand(b.id);
+        toast(`Marca "${b.name}" quitada`);
+        await renderBrands(false);
+      },
+    });
+  });
+  $("#brandBtn").addEventListener("click", openBrands);
+  brandModal.addEventListener("click", (e) => { if (e.target.closest("[data-mclose]")) closeBrands(); });
 
   $("#bulkBtn").addEventListener("click", openBulk);
   bulk.addEventListener("click", (e) => { if (e.target.closest("[data-bclose]")) closeBulk(); });
