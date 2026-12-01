@@ -51,6 +51,17 @@
       btn.disabled = false;
     }
   });
+  // Ver / ocultar contraseña
+  $("#pwToggle").addEventListener("click", () => {
+    const input = $("#password");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    const btn = $("#pwToggle");
+    btn.setAttribute("aria-pressed", String(show));
+    btn.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+    btn.title = show ? "Ocultar contraseña" : "Mostrar contraseña";
+    input.focus();
+  });
   $("#logout").addEventListener("click", async () => { await API.signOut(); showLogin(); });
   $("#resetDemo").addEventListener("click", async () => {
     await API.resetDemo();
