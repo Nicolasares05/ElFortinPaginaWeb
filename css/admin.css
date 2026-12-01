@@ -28,7 +28,7 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
 .a-title h1 { font-size: 2rem; margin: 0; }
 .a-title p { margin: .2rem 0 0; }
 
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
 .stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.2rem; display: flex; flex-direction: column; }
 .stat span { font-size: .8rem; color: var(--muted); font-weight: 600; }
 .stat b { font-size: 1.7rem; color: var(--ink); font-weight: 800; }
@@ -144,3 +144,12 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
 .hist-row .pct-down { color: var(--ok); font-weight: 800; }
 .hist-row.is-reverted { opacity: .55; }
 .hist-row .btn { flex: none; }
+
+/* Tienda: filtros, promo y paginado */
+.toolbar select { flex: none; }
+.a-count { font-size: .88rem; margin: -.4rem 0 .8rem; }
+.more { text-align: center; margin-top: 1.4rem; }
+.promo-box { background: var(--orange-50); border: 1px solid var(--orange-100); border-radius: 14px; padding: .9rem 1rem; display: grid; gap: .8rem; }
+.row__price .price-old { display: block; font-size: .78rem; color: var(--muted); text-decoration: line-through; font-weight: 600; text-align: right; }
+.row__price .is-promo { color: var(--orange-600); }
+@media (max-width: 720px) { .toolbar { flex-wrap: wrap; } .toolbar .search { flex: 1 1 100%; } .toolbar select { flex: 1; } }

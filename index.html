@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>El Fortín · Centro de Copiado</title>
-  <meta name="description" content="El Fortín, centro de copiado: fotocopias, impresiones color y B/N, anillados, plastificados y librería. Mandanos tu archivo por WhatsApp." />
+  <title>El Fortín · Librería y Regalería</title>
+  <meta name="description" content="El Fortín: centro de copiado, librería y regalería con más de 20 años de experiencia. Comprá productos de librería y regalería desde tu casa y hacé tu pedido por WhatsApp." />
   <meta name="theme-color" content="#1F3C8F" />
-  <meta property="og:title" content="El Fortín · Centro de Copiado" />
-  <meta property="og:description" content="Fotocopias, impresiones, anillados y librería. Pedí por WhatsApp." />
+  <meta property="og:title" content="El Fortín · Librería y Regalería" />
+  <meta property="og:description" content="Más de 20 años de experiencia. Armá tu pedido de librería y regalería y envialo por WhatsApp." />
   <meta property="og:type" content="website" />
   <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,7 +19,7 @@
   <!-- Barra superior -->
   <div class="topbar">
     <div class="container topbar__inner">
-      <span>🖨️ Impresiones color y B/N · Anillados · Plastificados · Librería</span>
+      <span>🛍️ Comprá librería y regalería online · Pagá con transferencia o efectivo</span>
       <span class="topbar__right" data-bind="hours"></span>
     </div>
   </div>
@@ -29,17 +29,20 @@
     <div class="container header__inner">
       <a href="#inicio" class="brand" aria-label="El Fortín, inicio">
         <img src="img/logo.svg" alt="" width="48" height="48" />
-        <span class="brand__txt"><span>El <b>Fortín</b></span><small>Centro de copiado</small></span>
+        <span class="brand__txt"><span>El <b>Fortín</b></span><small>Librería · Regalería</small></span>
       </a>
       <nav class="nav" id="nav" aria-label="Principal">
-        <a href="#inicio">Inicio</a>
-        <a href="#productos">Productos</a>
-        <a href="#nosotros">Nosotros</a>
+        <a href="#libreria">Librería</a>
+        <a href="#regaleria">Regalería</a>
+        <a href="#promos">Promos</a>
+        <a href="#impresiones">Impresiones</a>
         <a href="#contacto">Contacto</a>
       </nav>
-      <a class="btn btn--accent btn--sm header__cta" data-wa="Hola El Fortín! Quería hacer una consulta." target="_blank" rel="noopener">
-        <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Escribinos
-      </a>
+      <button class="cart-btn" id="cartBtn" aria-label="Abrir carrito">
+        <svg viewBox="0 0 24 24"><use href="#i-cart"/></svg>
+        <span class="cart-btn__txt">Carrito</span>
+        <span class="cart-btn__count" id="cartCount" hidden>0</span>
+      </button>
       <button class="burger" id="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav">
         <span></span><span></span><span></span>
       </button>
@@ -47,162 +50,224 @@
   </header>
 
   <main>
-    <!-- Hero -->
-    <section class="hero" id="inicio">
-      <div class="hero__bg" aria-hidden="true"></div>
-      <div class="container hero__inner">
-        <div class="hero__copy reveal">
-          <span class="pill">🖨️ Centro de copiado</span>
-          <h1>Imprimí, copiá y encuaderná <span class="hl">en un solo lugar.</span></h1>
-          <p class="lead">Fotocopias, impresiones color y B/N, anillados, plastificados y artículos de librería. Mandanos tu archivo por WhatsApp y pasalo a buscar listo.</p>
-          <div class="hero__actions">
-            <a href="#productos" class="btn btn--accent btn--lg">Ver servicios y precios</a>
-            <a class="btn btn--ghost btn--lg" data-wa="Hola El Fortín! Quiero mandar un archivo para imprimir." target="_blank" rel="noopener">
-              <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Enviar archivo
-            </a>
+    <!-- Flyers (carrusel) -->
+    <section class="hero" id="inicio" aria-roledescription="carrusel" aria-label="Novedades de El Fortín">
+      <div class="slides" id="slides">
+        <!-- Flyer 1: Somos un local -->
+        <div class="slide slide--blue" role="group" aria-roledescription="flyer" aria-label="1 de 3">
+          <div class="container slide__inner">
+            <div class="slide__copy">
+              <p class="slide__kicker">Centro de copiado · Librería · Regalería</p>
+              <h1>El Fortín, con <span class="hl">más de 20 años</span> de experiencia</h1>
+              <p class="lead">En esta página vas a encontrar todos los productos que trabajamos. Hacé tu compra cómodamente desde tu hogar.</p>
+              <div class="slide__actions">
+                <a href="#libreria" class="btn btn--accent btn--lg">Ver librería</a>
+                <a href="#regaleria" class="btn btn--ghost btn--lg">Ver regalería</a>
+              </div>
+            </div>
+            <div class="slide__visual" aria-hidden="true">
+              <div class="badge-logo"><img src="img/logo.svg" alt="" /></div>
+              <div class="float-badge float-badge--a">⭐ +20 años</div>
+              <div class="float-badge float-badge--b">🛒 Comprá desde tu casa</div>
+            </div>
           </div>
-          <ul class="hero__stats">
-            <li><b>Color y B/N</b><span>todos los tamaños</span></li>
-            <li><b>En el día</b><span>trabajos listos</span></li>
-            <li><b>WhatsApp</b><span>pedidos online</span></li>
-          </ul>
         </div>
-        <div class="hero__visual reveal" aria-hidden="true">
-          <div class="hero__card hero__card--main" id="heroCard">
-            <img src="img/logo.svg" alt="" />
+
+        <!-- Flyer 2: Métodos de pago -->
+        <div class="slide slide--navy" role="group" aria-roledescription="flyer" aria-label="2 de 3">
+          <div class="container slide__inner">
+            <div class="slide__copy">
+              <p class="slide__kicker">Métodos de pago</p>
+              <h2 class="slide__title">Pagá con <span class="hl">transferencia</span> o en <span class="hl">efectivo</span></h2>
+              <p class="lead">Armá tu carrito, envianos el pedido por WhatsApp y coordinamos el pago con vos.</p>
+              <div class="slide__actions">
+                <a href="#tienda" class="btn btn--accent btn--lg">Empezar a comprar</a>
+              </div>
+            </div>
+            <div class="pay-cards" aria-hidden="true">
+              <div class="pay-card"><span>🏦</span><b>Transferencia</b><small>Te pasamos los datos por WhatsApp</small></div>
+              <div class="pay-card"><span>💵</span><b>Efectivo</b><small>Al retirar o recibir tu pedido</small></div>
+            </div>
           </div>
-          <div class="float-badge float-badge--a"><span class="dot dot--ok"></span> Abierto hoy</div>
-          <div class="float-badge float-badge--b">📄 Precios por cantidad</div>
+        </div>
+
+        <!-- Flyer 3: Promos -->
+        <div class="slide slide--orange" role="group" aria-roledescription="flyer" aria-label="3 de 3">
+          <div class="container slide__inner">
+            <div class="slide__copy">
+              <p class="slide__kicker">Promos</p>
+              <h2 class="slide__title">Aprovechá las <span class="hl hl--light">promos</span> del local</h2>
+              <p class="lead">Precios especiales por tiempo limitado en productos seleccionados.</p>
+              <div class="slide__actions">
+                <a href="#promos" class="btn btn--light btn--lg">Ver promos</a>
+              </div>
+            </div>
+            <div class="promo-stack" id="promoStack" aria-hidden="true">
+              <div class="promo-big">%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="slides__nav slides__nav--prev" id="slidePrev" aria-label="Flyer anterior">‹</button>
+      <button class="slides__nav slides__nav--next" id="slideNext" aria-label="Flyer siguiente">›</button>
+      <div class="slides__dots" id="slideDots" role="tablist" aria-label="Elegir flyer"></div>
+    </section>
+
+    <!-- Aviso: solo librería y regalería -->
+    <section class="notice-wrap">
+      <div class="container">
+        <div class="notice" role="note">
+          <div class="notice__ico">ℹ️</div>
+          <div class="notice__txt">
+            <b>Por esta web vendemos solo productos de librería y regalería.</b>
+            <span>Las impresiones, fotocopias y anillados no se piden por acá: consultalos por WhatsApp.</span>
+          </div>
+          <div class="notice__btns" data-print-buttons="sm"></div>
         </div>
       </div>
     </section>
 
-    <!-- Beneficios -->
-    <section class="features">
-      <div class="container features__grid">
-        <div class="feature reveal">
-          <div class="feature__ico"><svg viewBox="0 0 24 24"><use href="#i-shield"/></svg></div>
-          <div><h3>Impresión de calidad</h3><p>Color nítido y negro bien definido.</p></div>
-        </div>
-        <div class="feature reveal">
-          <div class="feature__ico"><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg></div>
-          <div><h3>Pedidos por WhatsApp</h3><p>Mandá tu archivo y retiralo listo.</p></div>
-        </div>
-        <div class="feature reveal">
-          <div class="feature__ico"><svg viewBox="0 0 24 24"><use href="#i-tag"/></svg></div>
-          <div><h3>Precios por cantidad</h3><p>Descuentos para estudiantes y comercios.</p></div>
-        </div>
-        <div class="feature reveal">
-          <div class="feature__ico"><svg viewBox="0 0 24 24"><use href="#i-clock"/></svg></div>
-          <div><h3>Listo en el día</h3><p>Trabajos rápidos y prolijos.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Destacados -->
-    <section class="section" id="destacados-wrap">
+    <!-- Promos -->
+    <section class="section" id="promos">
       <div class="container">
         <div class="section__head reveal">
-          <span class="eyebrow">Lo más pedido</span>
-          <h2>Destacados</h2>
+          <span class="eyebrow">Precios especiales</span>
+          <h2>Promos</h2>
+          <p>Las ofertas que tenemos en el local en este momento.</p>
         </div>
-        <div class="grid" id="featured"></div>
+        <div class="grid" id="promoGrid"></div>
+        <div class="empty" id="promoEmpty" hidden>
+          <p>En este momento no hay promos cargadas. ¡Volvé pronto!</p>
+        </div>
       </div>
     </section>
 
-    <!-- Catálogo -->
-    <section class="section section--soft" id="productos">
+    <!-- Tienda -->
+    <section class="section section--soft" id="tienda">
+      <span id="libreria" class="anchor"></span><span id="regaleria" class="anchor"></span>
       <div class="container">
         <div class="section__head reveal">
-          <span class="eyebrow">Servicios y librería</span>
-          <h2>Todo lo que tenemos para vos</h2>
-          <p>Buscá, filtrá por categoría y consultanos al instante.</p>
+          <span class="eyebrow">Tienda online</span>
+          <h2>Elegí tus productos</h2>
+          <p>Sumalos al carrito y envianos el pedido por WhatsApp.</p>
         </div>
 
-        <div class="toolbar reveal">
-          <label class="search">
-            <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
-            <input type="search" id="search" placeholder="Buscar: anillado, impresión color, resma..." aria-label="Buscar productos y servicios" />
-          </label>
-          <select id="sort" aria-label="Ordenar">
-            <option value="new">Más nuevos</option>
-            <option value="price-asc">Menor precio</option>
-            <option value="price-desc">Mayor precio</option>
-            <option value="name">Nombre A-Z</option>
-          </select>
+        <div class="tabs" role="tablist" aria-label="Sección">
+          <button class="tab is-active" role="tab" aria-selected="true" data-section="libreria">
+            <span class="tab__ico">✏️</span><span><b>Librería</b><small>Escolar, oficina y arte</small></span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" data-section="regaleria">
+            <span class="tab__ico">🎁</span><span><b>Regalería</b><small>Regalos para toda ocasión</small></span>
+          </button>
         </div>
-        <div class="chips" id="chips" role="tablist" aria-label="Categorías"></div>
 
-        <div class="grid" id="catalog" aria-live="polite"></div>
-        <div class="empty" id="empty" hidden>
-          <p>😕 No encontramos productos con ese criterio.</p>
-          <button class="btn btn--outline btn--sm" id="clearFilters">Limpiar filtros</button>
+        <div class="shop">
+          <aside class="shop__side" aria-label="Filtros">
+            <h3>Categorías</h3>
+            <div class="cats" id="cats"></div>
+            <div id="brandsWrap" hidden>
+              <h3>Marcas</h3>
+              <div class="brands" id="brands"></div>
+            </div>
+          </aside>
+
+          <div class="shop__main">
+            <div class="toolbar">
+              <label class="search">
+                <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
+                <input type="search" id="search" placeholder="Buscar productos..." aria-label="Buscar productos" />
+              </label>
+              <select id="sort" aria-label="Ordenar">
+                <option value="relevance">Destacados</option>
+                <option value="new">Más nuevos</option>
+                <option value="price_asc">Menor precio</option>
+                <option value="price_desc">Mayor precio</option>
+                <option value="name">Nombre A-Z</option>
+              </select>
+            </div>
+            <div class="results-info" id="resultsInfo" aria-live="polite"></div>
+            <div class="grid grid--shop" id="catalog"></div>
+            <div class="empty" id="empty" hidden>
+              <p>😕 No encontramos productos con ese criterio.</p>
+              <button class="btn btn--outline btn--sm" id="clearFilters">Limpiar filtros</button>
+            </div>
+            <div class="more" id="moreWrap" hidden>
+              <button class="btn btn--outline" id="moreBtn">Ver más productos</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Impresiones -->
+    <section class="section" id="impresiones">
+      <div class="container">
+        <div class="print-card reveal">
+          <div class="print-card__copy">
+            <span class="eyebrow eyebrow--light">Centro de copiado</span>
+            <h2>¿Impresiones, fotocopias o anillados?</h2>
+            <p>Estos trabajos los hacemos en el local y <b>no se piden por la web</b>. Consultanos por WhatsApp a cualquiera de estos números:</p>
+            <div class="print-card__btns" data-print-buttons="lg"></div>
+          </div>
+          <div class="print-card__ico" aria-hidden="true">🖨️</div>
         </div>
       </div>
     </section>
 
     <!-- Nosotros -->
-    <section class="section" id="nosotros">
+    <section class="section section--soft" id="nosotros">
       <div class="container about">
         <div class="about__media reveal">
           <div class="about__frame">
             <img src="img/logo.svg" alt="Logo de El Fortín, centro de copiado" />
           </div>
-          <div class="about__badge"><b>A4 · A3</b><span>color y blanco y negro</span></div>
+          <div class="about__badge"><b>+20</b><span>años de experiencia</span></div>
         </div>
         <div class="about__copy reveal">
           <span class="eyebrow">Quiénes somos</span>
-          <h2>Tu centro de copiado de confianza</h2>
-          <p>En El Fortín imprimimos apuntes, trabajos prácticos, tesis, fotos, carteles y todo lo que necesites. Estudiantes, docentes, comercios y oficinas nos eligen por la calidad, la rapidez y la buena atención.</p>
+          <h2>Más de 20 años acompañando al barrio</h2>
+          <p>El Fortín es centro de copiado, librería y regalería. Hace más de 20 años que atendemos a estudiantes, docentes, familias y comercios con la misma dedicación de siempre.</p>
           <ul class="checks">
-            <li>Fotocopias e impresiones color y B/N</li>
-            <li>Anillados, plastificados y encuadernación</li>
-            <li>Artículos de librería escolar y de oficina</li>
+            <li>Artículos de librería escolar, de oficina y arte</li>
+            <li>Regalos para toda ocasión</li>
+            <li>Pedidos por WhatsApp, pago con transferencia o efectivo</li>
           </ul>
-          <a href="#contacto" class="btn btn--primary">Contactanos</a>
+          <a href="#tienda" class="btn btn--primary">Ver productos</a>
         </div>
-      </div>
-    </section>
-
-    <!-- CTA -->
-    <section class="cta">
-      <div class="container cta__inner reveal">
-        <div>
-          <h2>¿Tenés algo para imprimir?</h2>
-          <p>Mandanos el archivo por WhatsApp y te avisamos cuando está listo.</p>
-        </div>
-        <a class="btn btn--light btn--lg" data-wa="Hola El Fortín! Quiero mandar un archivo para imprimir." target="_blank" rel="noopener">
-          <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Enviar archivo
-        </a>
       </div>
     </section>
 
     <!-- Contacto -->
     <section class="section" id="contacto">
-      <div class="container contact">
-        <div class="contact__info reveal">
+      <div class="container">
+        <div class="section__head reveal">
           <span class="eyebrow">Contacto</span>
-          <h2>Estamos para ayudarte</h2>
-          <p>Dejanos tu consulta o pedido y te respondemos a la brevedad.</p>
-          <ul class="contact__list">
-            <li><span class="ci"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></span><div><small>Dirección</small><b data-bind="address"></b></div></li>
-            <li><span class="ci"><svg viewBox="0 0 24 24"><use href="#i-phone"/></svg></span><div><small>Teléfono</small><b data-bind="phone"></b></div></li>
-            <li><span class="ci"><svg viewBox="0 0 24 24"><use href="#i-mail"/></svg></span><div><small>Email</small><b data-bind="email"></b></div></li>
-            <li><span class="ci"><svg viewBox="0 0 24 24"><use href="#i-clock"/></svg></span><div><small>Horarios</small><b data-bind="hours"></b></div></li>
-          </ul>
+          <h2>Hablemos por WhatsApp</h2>
+          <p>Toda la atención es por WhatsApp. Elegí el número según lo que necesites.</p>
         </div>
-        <form class="form card reveal" id="contactForm">
-          <h3>Envianos un mensaje</h3>
-          <div class="form__row">
-            <label>Nombre<input name="name" required autocomplete="name" /></label>
-            <label>Teléfono<input name="phone" type="tel" autocomplete="tel" /></label>
+        <div class="contact-cards">
+          <div class="c-card reveal">
+            <div class="c-card__ico c-card__ico--wa"><svg viewBox="0 0 24 24"><use href="#i-wa"/></svg></div>
+            <h3>Compras de la web</h3>
+            <p>Librería, regalería, pedidos del carrito y consultas de productos.</p>
+            <a class="btn btn--wa btn--block" data-wa="Hola El Fortín! Quería hacer una consulta sobre un producto." target="_blank" rel="noopener">
+              <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Escribir por compras
+            </a>
           </div>
-          <label>Mensaje<textarea name="msg" rows="5" required placeholder="Ej: 30 copias B/N doble faz + anillado"></textarea></label>
-          <button class="btn btn--accent btn--block" type="submit">
-            <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Enviar por WhatsApp
-          </button>
-          <small class="muted">Se abre WhatsApp con tu mensaje listo. Ahí mismo podés adjuntar el archivo.</small>
-        </form>
+          <div class="c-card reveal">
+            <div class="c-card__ico">🖨️</div>
+            <h3>Impresiones y anillados</h3>
+            <p>Fotocopias, impresiones, anillados y demás trabajos del centro de copiado.</p>
+            <div class="c-card__btns" data-print-buttons="block"></div>
+          </div>
+          <div class="c-card reveal">
+            <div class="c-card__ico"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></div>
+            <h3>Nuestro local</h3>
+            <p><b data-bind="address"></b></p>
+            <p class="muted"><span data-bind="hours"></span></p>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -213,9 +278,9 @@
       <div>
         <a href="#inicio" class="brand brand--light">
           <img src="img/logo.svg" alt="" width="56" height="56" />
-          <span class="brand__txt"><span>El <b>Fortín</b></span><small>Centro de copiado</small></span>
+          <span class="brand__txt"><span>El <b>Fortín</b></span><small>Librería · Regalería</small></span>
         </a>
-        <p class="footer__text">Fotocopias, impresiones, encuadernación y librería. Gracias por elegirnos.</p>
+        <p class="footer__text">Centro de copiado, librería y regalería. Más de 20 años de experiencia.</p>
         <div class="socials">
           <a data-bind-href="instagram" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><use href="#i-ig"/></svg></a>
           <a data-bind-href="facebook" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24"><use href="#i-fb"/></svg></a>
@@ -223,22 +288,24 @@
         </div>
       </div>
       <div>
-        <h4>Navegación</h4>
-        <a href="#inicio">Inicio</a><a href="#productos">Productos</a><a href="#nosotros">Nosotros</a><a href="#contacto">Contacto</a>
+        <h4>Tienda</h4>
+        <a href="#libreria">Librería</a><a href="#regaleria">Regalería</a><a href="#promos">Promos</a><a href="#impresiones">Impresiones</a>
       </div>
       <div>
-        <h4>Contacto</h4>
-        <span data-bind="phone"></span><span data-bind="email"></span><span data-bind="address"></span>
+        <h4>WhatsApp</h4>
+        <a data-wa="Hola El Fortín!" target="_blank" rel="noopener">Compras de la web</a>
+        <span class="footer__print" id="footerPrint"></span>
+        <span data-bind="address"></span>
       </div>
     </div>
     <div class="container footer__bottom">
-      <span>© <span id="year"></span> El Fortín. Todos los derechos reservados.</span>
+      <span>© <span id="year"></span> El Fortín. Por esta web se venden solo productos de librería y regalería.</span>
       <a href="admin.html" class="footer__admin">Administración</a>
     </div>
   </footer>
 
-  <!-- WhatsApp flotante -->
-  <a class="wa-float" data-wa="Hola El Fortín! Quería hacer una consulta." target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp">
+  <!-- WhatsApp flotante (compras) -->
+  <a class="wa-float" data-wa="Hola El Fortín! Quería hacer una consulta sobre un producto." target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp">
     <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
   </a>
 
@@ -253,27 +320,59 @@
         <h3 id="mTitle"></h3>
         <div class="modal__price" id="mPrice"></div>
         <p id="mDesc"></p>
-        <a class="btn btn--accent btn--block" id="mWa" target="_blank" rel="noopener">
+        <div class="modal__buy" id="mBuy">
+          <div class="qty" aria-label="Cantidad">
+            <button type="button" data-q="-1" aria-label="Restar">−</button>
+            <input id="mQty" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="Cantidad" />
+            <button type="button" data-q="1" aria-label="Sumar">+</button>
+          </div>
+          <button class="btn btn--accent" id="mAdd"><svg class="ico" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Agregar al carrito</button>
+        </div>
+        <p class="modal__out" id="mOut" hidden>Este producto no tiene stock por ahora.</p>
+        <a class="btn btn--outline btn--block" id="mWa" target="_blank" rel="noopener">
           <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Consultar por WhatsApp
         </a>
       </div>
     </div>
   </div>
 
+  <!-- Carrito -->
+  <div class="modal modal--side" id="cart" hidden>
+    <div class="modal__backdrop" data-cclose></div>
+    <aside class="cart" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+      <div class="cart__head">
+        <h2 id="cartTitle">Tu carrito</h2>
+        <button class="modal__close" data-cclose aria-label="Cerrar carrito">✕</button>
+      </div>
+      <div class="cart__body" id="cartBody"></div>
+      <form class="cart__foot form" id="cartForm" hidden>
+        <div class="cart__total"><span>Total</span><b id="cartTotal"></b></div>
+        <p class="cart__note" id="cartAsk" hidden>Algunos productos no tienen precio cargado: te lo confirmamos por WhatsApp.</p>
+        <fieldset class="pay">
+          <legend>Forma de pago</legend>
+          <div class="pay__opts" id="payOpts"></div>
+        </fieldset>
+        <label>Tu nombre<input name="name" autocomplete="name" placeholder="Para saber quién hace el pedido" /></label>
+        <label>Comentarios (opcional)<textarea name="notes" rows="2" placeholder="Ej: lo retiro el sábado a la mañana"></textarea></label>
+        <button class="btn btn--wa btn--block btn--lg" type="submit">
+          <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Enviar pedido por WhatsApp
+        </button>
+        <small class="muted cart__legal">Se abre WhatsApp con tu pedido listo. Te confirmamos stock, precio final y coordinamos el pago y la entrega. <button type="button" class="link" id="cartClear">Vaciar carrito</button></small>
+      </form>
+    </aside>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
   <!-- Iconos -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2a9.9 9.9 0 0 0-8.5 14.98L2 22l5.17-1.36A9.93 9.93 0 1 0 12.04 2Zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.07.8.82-2.99-.2-.31a8.2 8.2 0 1 1 6.94 3.83Zm4.5-6.14c-.25-.12-1.46-.72-1.69-.8-.23-.08-.39-.12-.55.12-.16.25-.63.8-.78.97-.14.16-.29.18-.53.06a6.7 6.7 0 0 1-3.37-2.94c-.25-.44.25-.41.72-1.35.08-.16.04-.3-.02-.42-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47a.9.9 0 0 0-.65.3 2.73 2.73 0 0 0-.85 2.03 4.74 4.74 0 0 0 1 2.52 10.86 10.86 0 0 0 4.15 3.67c1.55.67 2.15.73 2.93.61.47-.07 1.46-.6 1.66-1.17.2-.58.2-1.07.14-1.17-.06-.1-.22-.17-.47-.29Z"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Zm-3-10 2 2 4-4"/></symbol>
-    <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></symbol>
-    <symbol id="i-tag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8ZM7 7h.01"/></symbol>
-    <symbol id="i-truck" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M1 3h15v13H1zM16 8h4l3 3v5h-7zM5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm13 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0Zm-9 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></symbol>
-    <symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></symbol>
-    <symbol id="i-mail" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm18 2-10 7L2 6"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-14v4l3 2"/></symbol>
     <symbol id="i-ig" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M17 2H7a5 5 0 0 0-5 5v10a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5V7a5 5 0 0 0-5-5Zm-5 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm5.5-10.5h.01"/></symbol>
     <symbol id="i-fb" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
   </svg>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>

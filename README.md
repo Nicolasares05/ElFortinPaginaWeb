@@ -1,11 +1,25 @@
-# El Fortín · Centro de Copiado
+# El Fortín · Librería y Regalería
 
-Página web de El Fortín con **panel de administración**. El dueño entra a `/admin.html`, carga o edita productos y servicios con foto, precio y categoría, y los cambios aparecen **al instante** en la página.
+Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años). Los clientes arman un **carrito** y mandan el pedido por **WhatsApp**: no hay pagos online. El dueño carga y edita los productos desde `/admin.html` y los cambios aparecen **al instante**.
 
-- **Página pública** (`index.html`): portada, destacados, catálogo con buscador y filtros por categoría, sección "Nosotros", contacto por WhatsApp y diseño adaptado a celular.
-- **Panel** (`admin.html`): acceso con email y contraseña, alta, edición y borrado de productos, subida de fotos (se comprimen solas), destacados y control de stock.
-- **Actualizar precios en masa**: desde el panel, botón *“% Actualizar precios”*. Se elige una marca (ej: BIC), una categoría o todos los productos, se pone el porcentaje de aumento o rebaja y el redondeo. Muestra una vista previa antes de aplicar y guarda un historial con botón **Deshacer**. Probado con 500.000 productos: tarda unos segundos.
-- **Tecnología**: HTML, CSS y JavaScript puros, sin compilar nada. Los datos, las fotos y el login van en [Supabase](https://supabase.com), que tiene plan gratis.
+> **Por la web se venden solo productos de librería y regalería.** Impresiones, fotocopias y anillados se consultan por WhatsApp a los números de `printWhatsapps` en `js/config.js`.
+
+- **Página pública** (`index.html`):
+  - 3 flyers que pasan solos: *El Fortín +20 años*, *Métodos de pago* (transferencia y efectivo) y *Promos*.
+  - Aviso fijo de que por la web no se piden impresiones, con los 2 WhatsApp de impresiones.
+  - Sección **Promos** con precio tachado y % de descuento.
+  - **Tienda** separada en **Librería** y **Regalería** → categorías → marcas, con buscador (sin importar tildes) y orden por precio. Carga de a 24 productos con "Ver más": pensada para ~10.000 productos.
+  - **Carrito** que se guarda en el navegador; elegís forma de pago y se envía el pedido armado por WhatsApp.
+- **Panel** (`admin.html`): login, alta/edición/borrado de productos con foto, sección, categoría, marca, precio, promo (con precio especial), destacado y stock. La lista carga de a 50 con buscador y filtros.
+- **Actualizar precios en masa**: botón *“% Actualizar precios”*: por marca, categoría, toda la librería, toda la regalería o todo. Vista previa, confirmación, historial y **Deshacer**. También ajusta el precio de promo.
+- **Tecnología**: HTML, CSS y JavaScript puros, sin compilar nada. Datos, fotos y login en [Supabase](https://supabase.com) (plan gratis alcanza para ~10.000 productos; ver "Capacidad").
+
+## Pendiente del cliente
+
+- [ ] **WhatsApp de compras** (el del carrito): `business.whatsapp` en `js/config.js`.
+- [ ] **Marcas** de cada categoría de librería (se cargan desde el panel).
+- [ ] Dirección, horarios, Instagram y Facebook (`js/config.js`).
+- [ ] Dominio.
 
 ---
 
@@ -38,11 +52,17 @@ La *anon key* es pública: está pensada para ir en la página. La seguridad la 
 
 ## 2. Datos del negocio
 
-En `js/config.js` cambiá el número de WhatsApp, el teléfono, el email, la dirección, los horarios y las redes. Se actualizan solos en toda la página.
+En `js/config.js` cambiá el WhatsApp de compras, los WhatsApp de impresiones, la dirección, los horarios, las redes y las formas de pago. Se actualizan solos en toda la página.
 
 Los textos de la portada, "Nosotros", etc. están en `index.html`.
 
 **Logo:** `img/logo.svg` es el logo en vector (tipografías convertidas a trazos, se ve nítido en cualquier tamaño). Los colores son azul `#2A3482` y naranja `#E8642E`.
+
+## Capacidad (~10.000 productos)
+
+- La base de datos de 10.000 productos ocupa pocos MB: entra de sobra en el plan gratis (500 MB).
+- Las fotos se comprimen a ~60–120 KB. **10.000 fotos ≈ 1 GB**, que es el límite de fotos del plan gratis. Si se llega a ese número, conviene pasar al plan Pro (~USD 25/mes) o no ponerle foto a todo.
+- Búsquedas y filtros se resuelven en la base de datos (probado con 10.000 productos: ~20 ms por búsqueda).
 
 ## 3. Publicar la página (gratis)
 

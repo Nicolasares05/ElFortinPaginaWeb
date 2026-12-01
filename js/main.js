@@ -1,9 +1,12 @@
 (function () {
   const cfg = window.FORTIN_CONFIG;
   const API = window.FortinAPI;
-  const { price, esc, waLink } = window.FortinUtils;
+  const { price, effPrice, hasPrice, esc, waLink } = window.FortinUtils;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const SECTIONS = API.SECTIONS;
+  const PAGE = 24;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- Datos del negocio en el HTML ----------
   $$("[data-bind]").forEach((el) => { el.textContent = cfg.business[el.dataset.bind] || ""; });
@@ -11,12 +14,32 @@
   $$("[data-wa]").forEach((el) => { el.href = waLink(el.dataset.wa); });
   $("#year").textContent = new Date().getFullYear();
 
+  const PRINT_MSG = "Hola El Fortín! Quería consultar por impresiones / fotocopias / anillados.";
+  $$("[data-print-buttons]").forEach((wrap) => {
+    const size = wrap.dataset.printButtons;
+    wrap.innerHTML = cfg.business.printWhatsapps.map((w) => `
+      <a class="btn btn--wa ${size === "sm" ? "btn--sm" : ""} ${size === "block" ? "btn--block" : ""}"
+         href="${esc(waLink(PRINT_MSG, w.number))}" target="_blank" rel="noopener">
+        <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> ${esc(w.label)}
+      </a>`).join("");
+  });
+  $("#footerPrint").innerHTML = "Impresiones: " + cfg.business.printWhatsapps
+    .map((w) => `<a href="${esc(waLink(PRINT_MSG, w.number))}" target="_blank" rel="noopener">${esc(w.label)}</a>`).join(" · ");
+
+  // ---------- Toasts ----------
+  function toast(msg) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    $("#toasts").appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
   // ---------- Header / menú ----------
   const header = $("#header");
   const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 10);
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
-
   const burger = $("#burger"), nav = $("#nav");
   burger.addEventListener("click", () => {
     const open = nav.classList.toggle("is-open");
@@ -36,111 +59,235 @@
   const observe = (els) => els.forEach((el) => (io ? io.observe(el) : el.classList.add("is-in")));
   observe($$(".reveal"));
 
-  // ---------- Productos ----------
-  let products = [];
-  const state = { q: "", cat: "Todos", sort: "new" };
+  // ---------- Flyers (carrusel) ----------
+  (function carousel() {
+    const track = $("#slides"), slides = $$(".slide", track), dots = $("#slideDots");
+    let i = 0, timer = null;
+    dots.innerHTML = slides.map((_, k) =>
+      `<button role="tab" aria-label="Flyer ${k + 1}" data-k="${k}"></button>`).join("");
+    function go(k, user) {
+      i = (k + slides.length) % slides.length;
+      track.style.transform = `translateX(${-100 * i}%)`;
+      slides.forEach((s, n) => { s.inert = n !== i; s.setAttribute("aria-hidden", String(n !== i)); });
+      $$("button", dots).forEach((d, n) => d.setAttribute("aria-selected", String(n === i)));
+      if (user) restart();
+    }
+    function restart() {
+      clearInterval(timer);
+      if (!reduceMotion) timer = setInterval(() => go(i + 1), 6500);
+    }
+    $("#slidePrev").addEventListener("click", () => go(i - 1, true));
+    $("#slideNext").addEventListener("click", () => go(i + 1, true));
+    dots.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) go(+b.dataset.k, true); });
+    const hero = $("#inicio");
+    hero.addEventListener("mouseenter", () => clearInterval(timer));
+    hero.addEventListener("mouseleave", restart);
+    hero.addEventListener("focusin", () => clearInterval(timer));
+    let x0 = null;
+    track.addEventListener("pointerdown", (e) => { x0 = e.clientX; });
+    track.addEventListener("pointerup", (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) go(i + (dx < 0 ? 1 : -1), true);
+    });
+    go(0);
+    restart();
+  })();
 
-  const card = (p) => `
+  // ---------- Tarjeta de producto ----------
+  const priceHtml = (p) => {
+    if (p.promo && hasPrice(p.promo_price) && hasPrice(p.price) && Number(p.promo_price) < Number(p.price)) {
+      return `<span class="price-old">${price(p.price)}</span><span class="product__price is-promo">${price(p.promo_price)}</span>`;
+    }
+    const v = effPrice(p);
+    return `<span class="product__price ${v === null ? "is-ask" : ""}">${price(v)}</span>`;
+  };
+  const discount = (p) => (p.promo && hasPrice(p.promo_price) && hasPrice(p.price) && Number(p.price) > 0
+    ? Math.round((1 - p.promo_price / p.price) * 100) : 0);
+
+  const card = (p) => {
+    const off = discount(p);
+    const out = p.available === false;
+    return `
     <article class="product reveal" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Ver ${esc(p.name)}">
       <div class="product__media">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" />` : `<div class="product__noimg"><img src="img/logo.svg" alt="" /></div>`}
-        ${p.available === false ? `<span class="badge badge--out">Sin stock</span>` : p.featured ? `<span class="badge">Destacado</span>` : ""}
+        ${out ? `<span class="badge badge--out">Sin stock</span>` : p.promo ? `<span class="badge">${off > 0 ? `-${off}%` : "Promo"}</span>` : ""}
       </div>
       <div class="product__body">
         ${p.brand || p.category ? `<span class="product__cat">${esc([p.brand, p.category].filter(Boolean).join(" · "))}</span>` : ""}
         <h3>${esc(p.name)}</h3>
         <div class="product__foot">
-          <span class="product__price ${p.price == null ? "is-ask" : ""}">${price(p.price)}</span>
-          <span class="product__more" aria-hidden="true">Ver más →</span>
+          <div class="product__prices">${priceHtml(p)}</div>
+          <button class="add-btn" data-add="${esc(p.id)}" ${out ? "disabled" : ""} aria-label="Agregar ${esc(p.name)} al carrito">
+            <svg viewBox="0 0 24 24"><use href="#i-cart"/></svg><span>${out ? "Sin stock" : "Agregar"}</span>
+          </button>
         </div>
       </div>
     </article>`;
-
+  };
   const skeletons = (n) => Array.from({ length: n }, () =>
     `<div class="product product--skel"><div class="product__media"></div><div class="product__body"><i></i><i></i><i></i></div></div>`).join("");
 
-  function renderFeatured() {
-    const feat = products.filter((p) => p.featured).slice(0, 4);
-    $("#destacados-wrap").hidden = feat.length === 0;
-    $("#featured").innerHTML = feat.map(card).join("");
-    observe($$("#featured .reveal"));
+  // Productos ya mostrados (para modal y carrito)
+  const known = new Map();
+  const remember = (items) => items.forEach((p) => known.set(String(p.id), p));
 
-    const hero = feat.find((p) => p.image_url) || products.find((p) => p.image_url);
-    if (hero) {
-      $("#heroCard").innerHTML = `
-        <img class="hero__photo" src="${esc(hero.image_url)}" alt="" />
-        <div class="hero__caption"><span>${esc(hero.name)}</span><b>${price(hero.price)}</b></div>`;
-      $("#heroCard").classList.add("has-photo");
-    }
-  }
-
-  function renderChips() {
-    const cats = ["Todos", ...new Set(products.map((p) => p.category).filter(Boolean))];
-    if (!cats.includes(state.cat)) state.cat = "Todos";
-    $("#chips").innerHTML = cats.map((c) =>
-      `<button class="chip ${c === state.cat ? "is-active" : ""}" role="tab" aria-selected="${c === state.cat}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
-  }
-
-  function renderCatalog() {
-    const q = state.q.trim().toLowerCase();
-    let list = products.filter((p) =>
-      (state.cat === "Todos" || p.category === state.cat) &&
-      (!q || `${p.name} ${p.brand || ""} ${p.description || ""} ${p.category || ""}`.toLowerCase().includes(q)));
-    const num = (v) => (v == null ? Infinity : Number(v));
-    if (state.sort === "price-asc") list.sort((a, b) => num(a.price) - num(b.price));
-    if (state.sort === "price-desc") list.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
-    if (state.sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "es"));
-    $("#catalog").innerHTML = list.map(card).join("");
-    $("#empty").hidden = list.length > 0;
-    observe($$("#catalog .reveal"));
-  }
-
-  async function load() {
-    $("#featured").innerHTML = skeletons(4);
-    $("#catalog").innerHTML = skeletons(8);
+  // ---------- Promos ----------
+  async function loadPromos() {
+    $("#promoGrid").innerHTML = skeletons(4);
     try {
-      products = await API.listProducts();
+      const { items } = await API.searchProducts({ promo: true, sort: "relevance", limit: 12 });
+      remember(items);
+      $("#promoGrid").innerHTML = items.map(card).join("");
+      $("#promoEmpty").hidden = items.length > 0;
+      observe($$("#promoGrid .reveal"));
+      const withImg = items.filter((p) => p.image_url).slice(0, 3);
+      if (withImg.length) {
+        $("#promoStack").innerHTML = withImg.map((p, k) => `
+          <div class="promo-thumb promo-thumb--${k}">
+            <img src="${esc(p.image_url)}" alt="" />
+            <span>${discount(p) > 0 ? `-${discount(p)}%` : "Promo"}</span>
+          </div>`).join("");
+      }
     } catch (e) {
       console.error(e);
-      $("#catalog").innerHTML = `<p class="error">No pudimos cargar los productos. Probá recargar la página.</p>`;
-      $("#featured").innerHTML = "";
-      return;
+      $("#promoGrid").innerHTML = "";
+      $("#promoEmpty").hidden = false;
     }
-    renderFeatured();
-    renderChips();
-    renderCatalog();
   }
 
-  $("#chips").addEventListener("click", (e) => {
+  // ---------- Tienda ----------
+  const state = { section: "libreria", category: null, brand: null, q: "", sort: "relevance", offset: 0, total: 0 };
+  let facets = [];
+  let reqSeq = 0;
+
+  function setSection(section, scroll) {
+    if (!SECTIONS[section]) return;
+    const changed = state.section !== section;
+    state.section = section;
+    $$(".tab").forEach((t) => {
+      const on = t.dataset.section === section;
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-selected", String(on));
+    });
+    if (changed) { state.category = null; state.brand = null; }
+    if (scroll) $("#tienda").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+    if (changed || !facets.length) loadFacets();
+    loadCatalog(true);
+  }
+
+  async function loadFacets() {
+    const section = state.section;
+    try { facets = await API.catalogFacets(section); } catch (e) { facets = []; }
+    if (section !== state.section) return;
+    renderFacets();
+  }
+
+  function renderFacets() {
+    const total = facets.reduce((a, c) => a + c.total, 0);
+    $("#cats").innerHTML = [
+      `<button class="cat ${!state.category ? "is-active" : ""}" data-cat="">Todas <small>${total}</small></button>`,
+      ...facets.map((c) => `<button class="cat ${state.category === c.name ? "is-active" : ""}" data-cat="${esc(c.name)}">${esc(c.name)} <small>${c.total}</small></button>`),
+    ].join("");
+    const cat = facets.find((c) => c.name === state.category);
+    const brands = cat ? cat.brands : [];
+    $("#brandsWrap").hidden = brands.length === 0;
+    $("#brands").innerHTML = [
+      `<button class="chip ${!state.brand ? "is-active" : ""}" data-brand="">Todas</button>`,
+      ...brands.map((b) => `<button class="chip ${state.brand === b.name ? "is-active" : ""}" data-brand="${esc(b.name)}">${esc(b.name)} <small>${b.total}</small></button>`),
+    ].join("");
+  }
+
+  async function loadCatalog(reset) {
+    const seq = ++reqSeq;
+    if (reset) {
+      state.offset = 0;
+      $("#catalog").innerHTML = skeletons(8);
+      $("#moreWrap").hidden = true;
+      $("#empty").hidden = true;
+    }
+    $("#moreBtn").disabled = true;
+    let res;
+    try {
+      res = await API.searchProducts({
+        section: state.section, category: state.category, brand: state.brand,
+        q: state.q, sort: state.sort, limit: PAGE, offset: state.offset,
+      });
+    } catch (e) {
+      console.error(e);
+      if (seq === reqSeq) $("#catalog").innerHTML = `<p class="error">No pudimos cargar los productos. Probá recargar la página.</p>`;
+      return;
+    }
+    if (seq !== reqSeq) return;
+    remember(res.items);
+    state.total = res.total;
+    const html = res.items.map(card).join("");
+    if (reset) $("#catalog").innerHTML = html;
+    else $("#catalog").insertAdjacentHTML("beforeend", html);
+    state.offset += res.items.length;
+    observe($$("#catalog .reveal:not(.is-in)"));
+    $("#empty").hidden = res.total > 0;
+    $("#moreWrap").hidden = state.offset >= res.total;
+    $("#moreBtn").disabled = false;
+    const label = [SECTIONS[state.section], state.category, state.brand].filter(Boolean).join(" › ");
+    $("#resultsInfo").innerHTML = res.total
+      ? `<b>${label}</b> · Mostrando ${state.offset.toLocaleString("es-AR")} de ${res.total.toLocaleString("es-AR")} productos`
+      : `<b>${label}</b>`;
+  }
+
+  $$(".tab").forEach((t) => t.addEventListener("click", () => setSection(t.dataset.section)));
+  $("#cats").addEventListener("click", (e) => {
     const b = e.target.closest("[data-cat]");
     if (!b) return;
-    state.cat = b.dataset.cat;
-    renderChips();
-    renderCatalog();
+    state.category = b.dataset.cat || null;
+    state.brand = null;
+    renderFacets();
+    loadCatalog(true);
+  });
+  $("#brands").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-brand]");
+    if (!b) return;
+    state.brand = b.dataset.brand || null;
+    renderFacets();
+    loadCatalog(true);
   });
   let t;
   $("#search").addEventListener("input", (e) => {
     clearTimeout(t);
-    t = setTimeout(() => { state.q = e.target.value; renderCatalog(); }, 150);
+    t = setTimeout(() => { state.q = e.target.value.trim(); loadCatalog(true); }, 300);
   });
-  $("#sort").addEventListener("change", (e) => { state.sort = e.target.value; renderCatalog(); });
+  $("#sort").addEventListener("change", (e) => { state.sort = e.target.value; loadCatalog(true); });
+  $("#moreBtn").addEventListener("click", () => loadCatalog(false));
   $("#clearFilters").addEventListener("click", () => {
-    state.q = ""; state.cat = "Todos"; $("#search").value = "";
-    renderChips(); renderCatalog();
+    state.q = ""; state.category = null; state.brand = null; $("#search").value = "";
+    renderFacets(); loadCatalog(true);
   });
 
-  // ---------- Modal ----------
+  // #libreria / #regaleria en la URL o en los links
+  function fromHash(scroll) {
+    const h = location.hash.slice(1);
+    if (SECTIONS[h]) setSection(h, scroll);
+  }
+  window.addEventListener("hashchange", () => fromHash(true));
+
+  // ---------- Modal de producto ----------
   const modal = $("#modal");
-  let lastFocus = null;
+  let lastFocus = null, current = null;
   function openModal(p) {
+    current = p;
     lastFocus = document.activeElement;
+    const out = p.available === false;
     $("#mImg").src = p.image_url || "img/logo.svg";
     $("#mImg").alt = p.name;
-    $("#mCat").textContent = [p.brand, p.category].filter(Boolean).join(" · ") || "Producto";
+    $("#mCat").textContent = [SECTIONS[p.section], p.brand, p.category].filter(Boolean).join(" · ");
     $("#mTitle").textContent = p.name;
-    $("#mPrice").textContent = price(p.price);
+    $("#mPrice").innerHTML = priceHtml(p);
     $("#mDesc").textContent = p.description || "";
-    $("#mWa").href = waLink(`Hola El Fortín! Me interesa "${p.name}"${p.price != null ? ` (${price(p.price)})` : ""}. ¿Está disponible?`);
+    $("#mQty").value = 1;
+    $("#mBuy").hidden = out;
+    $("#mOut").hidden = !out;
+    $("#mWa").href = waLink(`Hola El Fortín! Quería consultar por "${p.name}"${hasPrice(effPrice(p)) ? ` (${price(effPrice(p))})` : ""}.`);
     modal.hidden = false;
     document.body.classList.add("no-scroll");
     $(".modal__close", modal).focus();
@@ -150,29 +297,185 @@
     document.body.classList.remove("no-scroll");
     if (lastFocus) lastFocus.focus();
   }
-  modal.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeModal(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
+  modal.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) closeModal();
+    const q = e.target.closest("[data-q]");
+    if (q) $("#mQty").value = Math.min(999, Math.max(1, (parseInt($("#mQty").value, 10) || 1) + Number(q.dataset.q)));
+  });
+  $("#mAdd").addEventListener("click", () => {
+    if (!current) return;
+    addToCart(current, Math.min(999, Math.max(1, parseInt($("#mQty").value, 10) || 1)));
+    closeModal();
+  });
 
-  const openFromEvent = (e) => {
+  function onGridClick(e) {
+    const add = e.target.closest("[data-add]");
+    if (add) {
+      e.stopPropagation();
+      const p = known.get(add.dataset.add);
+      if (p) addToCart(p, 1);
+      return;
+    }
     const el = e.target.closest(".product[data-id]");
     if (!el) return;
-    const p = products.find((x) => String(x.id) === el.dataset.id);
+    const p = known.get(el.dataset.id);
     if (p) openModal(p);
-  };
-  ["#featured", "#catalog"].forEach((sel) => {
-    $(sel).addEventListener("click", openFromEvent);
+  }
+  ["#promoGrid", "#catalog"].forEach((sel) => {
+    $(sel).addEventListener("click", onGridClick);
     $(sel).addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openFromEvent(e); }
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches(".product[data-id]")) { e.preventDefault(); onGridClick(e); }
     });
   });
 
-  // ---------- Formulario de contacto -> WhatsApp ----------
-  $("#contactForm").addEventListener("submit", (e) => {
+  // ---------- Carrito ----------
+  const CART_KEY = "fortin_cart_v1";
+  let cart = [];
+  try { cart = JSON.parse(localStorage.getItem(CART_KEY)) || []; } catch (e) { cart = []; }
+  const saveCart = () => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) { /* ignorar */ } };
+  const snapshot = (p) => ({
+    id: String(p.id), name: p.name, brand: p.brand || null, image_url: p.image_url || null,
+    unit: effPrice(p), available: p.available !== false,
+  });
+
+  function addToCart(p, qty) {
+    if (p.available === false) return;
+    const item = cart.find((x) => x.id === String(p.id));
+    if (item) { item.qty = Math.min(999, item.qty + qty); Object.assign(item, snapshot(p)); }
+    else cart.push({ ...snapshot(p), qty });
+    saveCart();
+    renderCartCount(true);
+    toast(`✔ ${p.name} agregado al carrito`);
+  }
+  function renderCartCount(bump) {
+    const n = cart.reduce((a, x) => a + x.qty, 0);
+    $("#cartCount").textContent = n > 99 ? "99+" : n;
+    $("#cartCount").hidden = n === 0;
+    if (bump) { const b = $("#cartBtn"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
+  }
+
+  const PAY = cfg.payments || ["Transferencia", "Efectivo"];
+  $("#payOpts").innerHTML = PAY.map((m, k) =>
+    `<label class="pay__opt"><input type="radio" name="pay" value="${esc(m)}" ${k === 0 ? "checked" : ""} /><span>${m === "Efectivo" ? "💵" : "🏦"} ${esc(m)}</span></label>`).join("");
+
+  function renderCart() {
+    const body = $("#cartBody");
+    if (!cart.length) {
+      body.innerHTML = `<div class="cart__empty"><div>🛒</div><p>Tu carrito está vacío.</p>
+        <a href="#tienda" class="btn btn--primary" data-cclose>Ver productos</a></div>`;
+      $("#cartForm").hidden = true;
+      return;
+    }
+    body.innerHTML = cart.map((x) => `
+      <div class="ci ${x.available ? "" : "is-out"}" data-id="${esc(x.id)}">
+        <img src="${esc(x.image_url || "img/logo.svg")}" alt="" />
+        <div class="ci__info">
+          <b>${esc(x.name)}</b>
+          <span class="muted">${x.available ? (hasPrice(x.unit) ? `${price(x.unit)} c/u` : "Precio a consultar") : "Sin stock: lo vamos a quitar del pedido"}</span>
+          <div class="qty qty--sm">
+            <button type="button" data-cq="-1" aria-label="Restar">−</button>
+            <input type="number" min="1" max="999" value="${x.qty}" data-cqi aria-label="Cantidad de ${esc(x.name)}" />
+            <button type="button" data-cq="1" aria-label="Sumar">+</button>
+          </div>
+        </div>
+        <div class="ci__right">
+          <b>${hasPrice(x.unit) ? price(x.unit * x.qty) : "—"}</b>
+          <button type="button" class="ci__del" data-cdel aria-label="Quitar ${esc(x.name)}"><svg viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
+        </div>
+      </div>`).join("");
+    const valid = cart.filter((x) => x.available);
+    const total = valid.reduce((a, x) => a + (hasPrice(x.unit) ? x.unit * x.qty : 0), 0);
+    const ask = valid.some((x) => !hasPrice(x.unit));
+    $("#cartTotal").textContent = price(total) + (ask ? " + a consultar" : "");
+    $("#cartAsk").hidden = !ask;
+    $("#cartForm").hidden = false;
+  }
+
+  // Actualiza precios / stock por si cambiaron desde que se agregó
+  async function refreshCart() {
+    if (!cart.length) return;
+    try {
+      const fresh = await API.getProductsByIds(cart.map((x) => x.id));
+      const byId = new Map(fresh.map((p) => [String(p.id), p]));
+      const before = cart.length;
+      cart = cart.filter((x) => byId.has(x.id)).map((x) => ({ ...x, ...snapshot(byId.get(x.id)) }));
+      if (cart.length < before) toast("Quitamos del carrito productos que ya no están en la tienda.");
+      saveCart();
+      renderCartCount();
+      if (!$("#cart").hidden) renderCart();
+    } catch (e) { /* si falla, usamos los datos guardados */ }
+  }
+
+  const cartModal = $("#cart");
+  function openCart() {
+    renderCart();
+    cartModal.hidden = false;
+    document.body.classList.add("no-scroll");
+    $(".modal__close", cartModal).focus();
+    refreshCart();
+  }
+  function closeCart() {
+    cartModal.hidden = true;
+    document.body.classList.remove("no-scroll");
+  }
+  $("#cartBtn").addEventListener("click", openCart);
+  cartModal.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cclose]")) { closeCart(); return; }
+    const row = e.target.closest(".ci");
+    if (!row) return;
+    const item = cart.find((x) => x.id === row.dataset.id);
+    if (!item) return;
+    if (e.target.closest("[data-cdel]")) { cart = cart.filter((x) => x !== item); }
+    else if (e.target.closest("[data-cq]")) {
+      item.qty = Math.min(999, Math.max(1, item.qty + Number(e.target.closest("[data-cq]").dataset.cq)));
+    } else return;
+    saveCart(); renderCartCount(); renderCart();
+  });
+  cartModal.addEventListener("change", (e) => {
+    if (!e.target.matches("[data-cqi]")) return;
+    const item = cart.find((x) => x.id === e.target.closest(".ci").dataset.id);
+    if (!item) return;
+    item.qty = Math.min(999, Math.max(1, parseInt(e.target.value, 10) || 1));
+    saveCart(); renderCartCount(); renderCart();
+  });
+  $("#cartClear").addEventListener("click", () => {
+    cart = []; saveCart(); renderCartCount(); renderCart();
+  });
+
+  $("#cartForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    const items = cart.filter((x) => x.available);
+    if (!items.length) { toast("No hay productos disponibles en el carrito."); return; }
     const f = new FormData(e.target);
-    const msg = `Hola El Fortín! Soy ${f.get("name")}${f.get("phone") ? ` (${f.get("phone")})` : ""}.\n\n${f.get("msg")}`;
+    const total = items.reduce((a, x) => a + (hasPrice(x.unit) ? x.unit * x.qty : 0), 0);
+    const ask = items.some((x) => !hasPrice(x.unit));
+    const lines = items.map((x) =>
+      `• ${x.qty} x ${x.name}${x.brand && !x.name.toLowerCase().includes(x.brand.toLowerCase()) ? ` (${x.brand})` : ""} — ${hasPrice(x.unit) ? price(x.unit * x.qty) : "precio a consultar"}`);
+    const name = String(f.get("name") || "").trim();
+    const notes = String(f.get("notes") || "").trim();
+    const msg = [
+      "¡Hola El Fortín! Quiero hacer este pedido desde la web:",
+      "",
+      ...lines,
+      "",
+      `*Total: ${price(total)}${ask ? " + productos a consultar" : ""}*`,
+      `Forma de pago: ${f.get("pay") || PAY[0]}`,
+      ...(name ? [`Nombre: ${name}`] : []),
+      ...(notes ? [`Comentarios: ${notes}`] : []),
+    ].join("\n");
     window.open(waLink(msg), "_blank", "noopener");
   });
 
-  load();
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!modal.hidden) closeModal();
+    else if (!cartModal.hidden) closeCart();
+  });
+
+  // ---------- Inicio ----------
+  renderCartCount();
+  loadPromos();
+  const h = location.hash.slice(1);
+  setSection(SECTIONS[h] ? h : "libreria", !!SECTIONS[h]);
+  refreshCart();
 })();

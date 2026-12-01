@@ -3,7 +3,6 @@
   const { price, esc } = window.FortinUtils;
   const $ = (s, r = document) => r.querySelector(s);
 
-  let products = [];
   let editing = null;      // producto en edición (null = nuevo)
   let pendingFile = null;  // archivo elegido sin subir
   let imageUrl = null;     // url de imagen actual del formulario
@@ -17,6 +16,7 @@
     setTimeout(() => el.remove(), 3500);
   }
   const errMsg = (e) => (e && e.message) || "Ocurrió un error inesperado.";
+  const fmtN = (n) => Number(n || 0).toLocaleString("es-AR");
 
   // ---------- Vistas ----------
   async function boot() {
@@ -58,60 +58,109 @@
     if (!$("#appView").hidden) refresh();
   });
 
-  // ---------- Listado ----------
-  async function refresh() {
+  // ---------- Listado (paginado: aguanta miles de productos) ----------
+  const PAGE = 50;
+  const list = { items: [], total: 0, seq: 0 };
+  const known = new Map();
+
+  async function loadStats() {
     try {
-      products = await API.listProducts();
-    } catch (e) {
-      toast("No se pudieron cargar los productos: " + errMsg(e), "err");
-      products = [];
-    }
-    render();
+      const st = await API.adminStats();
+      $("#sTotal").textContent = fmtN(st.total);
+      $("#sLib").textContent = fmtN(st.libreria);
+      $("#sReg").textContent = fmtN(st.regaleria);
+      $("#sPromo").textContent = fmtN(st.promo);
+      $("#sOut").textContent = fmtN(st.out);
+    } catch (e) { /* no crítico */ }
   }
 
-  function render() {
-    const q = $("#q").value.trim().toLowerCase();
-    const list = products.filter((p) => !q || `${p.name} ${p.brand || ""} ${p.category || ""}`.toLowerCase().includes(q));
-    const cats = [...new Set(products.map((p) => p.category).filter(Boolean))];
-    const brands = [...new Set(products.map((p) => p.brand).filter(Boolean))];
+  async function refresh() {
+    loadStats();
+    await loadList(true);
+  }
 
-    $("#sTotal").textContent = products.length;
-    $("#sFeat").textContent = products.filter((p) => p.featured).length;
-    $("#sOut").textContent = products.filter((p) => p.available === false).length;
-    $("#sCats").textContent = cats.length;
-    $("#cats").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
-    $("#brands").innerHTML = brands.map((c) => `<option value="${esc(c)}">`).join("");
+  async function loadList(reset) {
+    const seq = ++list.seq;
+    const offset = reset ? 0 : list.items.length;
+    $("#aMore").disabled = true;
+    let res;
+    try {
+      res = await API.searchProducts({
+        section: $("#fSection").value || null,
+        promo: $("#fPromo").value ? true : null,
+        q: $("#q").value.trim(),
+        sort: "new", limit: PAGE, offset,
+      });
+    } catch (e) {
+      toast("No se pudieron cargar los productos: " + errMsg(e), "err");
+      return;
+    }
+    if (seq !== list.seq) return;
+    res.items.forEach((p) => known.set(String(p.id), p));
+    list.items = reset ? res.items : list.items.concat(res.items);
+    list.total = res.total;
+    const html = res.items.map(rowHtml).join("");
+    if (reset) $("#list").innerHTML = html; else $("#list").insertAdjacentHTML("beforeend", html);
+    $("#aEmpty").hidden = res.total > 0;
+    $("#aMoreWrap").hidden = list.items.length >= res.total;
+    $("#aMore").disabled = false;
+    $("#aCount").textContent = res.total ? `Mostrando ${fmtN(list.items.length)} de ${fmtN(res.total)} productos` : "";
+  }
 
-    $("#aEmpty").hidden = products.length > 0;
-    $("#list").innerHTML = list.map((p) => `
+  function priceCell(p) {
+    if (p.promo && p.promo_price !== null && p.promo_price !== undefined && p.promo_price !== "") {
+      return `<span class="price-old">${price(p.price)}</span><span class="is-promo">${price(p.promo_price)}</span>`;
+    }
+    return price(p.price);
+  }
+
+  const rowHtml = (p) => `
       <div class="row" data-id="${esc(p.id)}">
         <img class="row__img" src="${esc(p.image_url || "img/logo.svg")}" alt="" loading="lazy" />
         <div>
           <p class="row__name">${esc(p.name)}</p>
           <div class="row__meta">
-            ${p.brand ? `<span class="pillx pillx--dark">${esc(p.brand)}</span>` : ""}
+            <span class="pillx">${esc(API.SECTIONS[p.section] || "Librería")}</span>
             ${p.category ? `<span class="pillx">${esc(p.category)}</span>` : ""}
+            ${p.brand ? `<span class="pillx pillx--dark">${esc(p.brand)}</span>` : ""}
+            ${p.promo ? `<span class="pillx pillx--orange">Promo</span>` : ""}
             ${p.featured ? `<span class="pillx pillx--orange">Destacado</span>` : ""}
             ${p.available === false ? `<span class="pillx pillx--dark">Sin stock</span>` : ""}
           </div>
         </div>
-        <span class="row__price">${price(p.price)}</span>
+        <span class="row__price">${priceCell(p)}</span>
         <div class="row__actions">
           <button class="icon-btn" data-act="edit" title="Editar" aria-label="Editar ${esc(p.name)}">✏️</button>
           <button class="icon-btn icon-btn--danger" data-act="del" title="Eliminar" aria-label="Eliminar ${esc(p.name)}">🗑️</button>
         </div>
-      </div>`).join("");
-  }
+      </div>`;
 
-  $("#q").addEventListener("input", render);
+  let qTimer;
+  $("#q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => loadList(true), 300); });
+  $("#fSection").addEventListener("change", () => loadList(true));
+  $("#fPromo").addEventListener("change", () => loadList(true));
+  $("#aMore").addEventListener("click", () => loadList(false));
   $("#list").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-act]");
     if (!btn) return;
-    const p = products.find((x) => String(x.id) === btn.closest(".row").dataset.id);
+    const p = known.get(btn.closest(".row").dataset.id);
     if (!p) return;
     if (btn.dataset.act === "edit") openEditor(p);
     if (btn.dataset.act === "del") askDelete(p);
   });
+
+  // Sugerencias de categoría y marca según la sección elegida
+  let formFacets = [];
+  async function loadFormFacets() {
+    try { formFacets = await API.catalogFacets(form.section.value); } catch (e) { formFacets = []; }
+    $("#cats").innerHTML = formFacets.map((c) => `<option value="${esc(c.name)}">`).join("");
+    fillBrandSuggestions();
+  }
+  function fillBrandSuggestions() {
+    const cat = formFacets.find((c) => c.name.toLowerCase() === form.category.value.trim().toLowerCase());
+    const brands = cat ? cat.brands : [...new Map(formFacets.flatMap((c) => c.brands).map((b) => [b.name.toLowerCase(), b])).values()];
+    $("#brands").innerHTML = brands.map((b) => `<option value="${esc(b.name)}">`).join("");
+  }
 
   // ---------- Editor ----------
   const form = $("#pForm");
@@ -132,6 +181,10 @@
     $("#formError").textContent = "";
     $("#edTitle").textContent = p ? "Editar producto" : "Nuevo producto";
     form.name.value = p?.name || "";
+    form.section.value = p?.section || $("#fSection").value || "libreria";
+    form.promo.checked = !!p?.promo;
+    form.promo_price.value = p?.promo_price ?? "";
+    $("#promoPriceWrap").hidden = !form.promo.checked;
     form.brand.value = p?.brand || "";
     form.category.value = p?.category || "";
     form.price.value = p?.price ?? "";
@@ -139,6 +192,7 @@
     form.featured.checked = !!p?.featured;
     form.available.checked = p ? p.available !== false : true;
     setPreview(imageUrl);
+    loadFormFacets();
     $("#editor").hidden = false;
     document.body.classList.add("no-scroll");
     setTimeout(() => form.name.focus(), 50);
@@ -148,6 +202,12 @@
     document.body.classList.remove("no-scroll");
   }
   $("#newBtn").addEventListener("click", () => openEditor());
+  form.section.addEventListener("change", loadFormFacets);
+  form.category.addEventListener("change", fillBrandSuggestions);
+  form.promo.addEventListener("change", () => {
+    $("#promoPriceWrap").hidden = !form.promo.checked;
+    if (form.promo.checked) form.promo_price.focus();
+  });
   $("#editor").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeEditor(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -190,6 +250,17 @@
     if (priceRaw !== "" && (isNaN(Number(priceRaw)) || Number(priceRaw) < 0)) {
       $("#formError").textContent = "El precio tiene que ser un número positivo."; form.price.focus(); return;
     }
+    const promoRaw = form.promo_price.value.trim();
+    if (form.promo.checked) {
+      if (promoRaw === "" || isNaN(Number(promoRaw)) || Number(promoRaw) < 0) {
+        $("#formError").textContent = "Poné el precio de promo (o desactivá \"En promo\").";
+        form.promo_price.focus(); return;
+      }
+      if (priceRaw !== "" && Number(promoRaw) >= Number(priceRaw)) {
+        $("#formError").textContent = "El precio de promo tiene que ser menor al precio normal.";
+        form.promo_price.focus(); return;
+      }
+    }
 
     const btn = $("#saveBtn");
     btn.disabled = true;
@@ -200,6 +271,9 @@
       if (pendingFile) finalUrl = await API.uploadImage(pendingFile);
       const data = {
         name,
+        section: form.section.value,
+        promo: form.promo.checked,
+        promo_price: form.promo.checked ? Math.round(Number(promoRaw)) : null,
         brand: form.brand.value.trim() || null,
         category: form.category.value.trim() || null,
         price: priceRaw === "" ? null : Math.round(Number(priceRaw)),
@@ -271,7 +345,6 @@
   const bulk = $("#bulk"), bf = $("#bulkForm");
   let facets = { brands: [], categories: [] };
   let lastPreview = null;
-  const fmtN = (n) => Number(n).toLocaleString("es-AR");
   const calc = (price, pct, r) => Math.max(Math.round((Number(price) * (1 + pct / 100)) / r) * r, 0);
 
   async function openBulk() {
@@ -289,7 +362,7 @@
 
   function fillValues() {
     const scope = bf.scope.value;
-    $("#valueWrap").hidden = scope === "all";
+    $("#valueWrap").hidden = !(scope === "brand" || scope === "category");
     $("#valueLabel").textContent = scope === "brand" ? "Marca" : "Categoría";
     const list = scope === "brand" ? facets.brands : facets.categories;
     bf.value.innerHTML = list.length
@@ -298,7 +371,13 @@
   }
   function bulkFilters() {
     const scope = bf.scope.value, v = bf.value.value || null;
-    return { brand: scope === "brand" ? v : null, category: scope === "category" ? v : null, missing: scope !== "all" && !v };
+    const needsValue = scope === "brand" || scope === "category";
+    return {
+      brand: scope === "brand" ? v : null,
+      category: scope === "category" ? v : null,
+      section: scope === "libreria" || scope === "regaleria" ? scope : null,
+      missing: needsValue && !v,
+    };
   }
   function bulkPercent() {
     const n = Number(String(bf.percent.value).replace(",", "."));
@@ -338,14 +417,15 @@
     e.preventDefault();
     const pv = lastPreview;
     if (!pv) { $("#bulkError").textContent = "Completá el porcentaje (entre 0,1 y 500)."; return; }
-    const what = pv.brand ? `a la marca ${pv.brand}` : pv.category ? `a la categoría ${pv.category}` : "a todos los productos";
+    const what = pv.brand ? `a la marca ${pv.brand}` : pv.category ? `a la categoría ${pv.category}`
+      : pv.section ? `a toda la ${API.SECTIONS[pv.section].toLowerCase()}` : "a todos los productos";
     askConfirm({
       title: `¿${pv.percent > 0 ? "Aumentar" : "Rebajar"} ${Math.abs(pv.percent)}% ${what}?`,
       text: `Se van a actualizar ${fmtN(pv.total)} productos. Si te equivocás, lo podés deshacer desde "Últimos cambios de precios".`,
       ok: "Sí, actualizar precios",
       danger: false,
       run: async () => {
-        const res = await API.applyPriceUpdate({ brand: pv.brand, category: pv.category, percent: pv.percent, round: pv.round });
+        const res = await API.applyPriceUpdate({ section: pv.section, brand: pv.brand, category: pv.category, percent: pv.percent, round: pv.round });
         toast(`Precios actualizados: ${fmtN(res.affected)} productos ✔`);
         bf.percent.value = "";
         await refresh();

@@ -8,15 +8,15 @@
   let sb = null;
 
   if (!isDemo) {
-    if (!window.supabase) {
-      console.error("No se cargó la librería de Supabase.");
-    } else {
-      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-    }
+    if (!window.supabase) console.error("No se cargó la librería de Supabase.");
+    else sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   }
 
+  const SECTIONS = { libreria: "Librería", regaleria: "Regalería" };
+
   // ---------- Utilidades ----------
-  const FIELDS = ["name", "description", "price", "brand", "category", "image_url", "featured", "available"];
+  const FIELDS = ["section", "name", "description", "price", "brand", "category",
+    "promo", "promo_price", "image_url", "featured", "available"];
   const clean = (p) => {
     const o = {};
     FIELDS.forEach((k) => { if (k in p) o[k] = p[k]; });
@@ -24,15 +24,24 @@
   };
   const uid = () =>
     (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const same = (a, b) => norm(a) === norm(b);
+  const hasPrice = (v) => v !== null && v !== undefined && v !== "";
+  const effPrice = (p) => (p.promo && hasPrice(p.promo_price) ? Number(p.promo_price) : hasPrice(p.price) ? Number(p.price) : null);
 
-  // Imagen de ejemplo (se reemplaza subiendo fotos reales desde el panel)
+  // ---------- Imágenes de ejemplo (modo demo) ----------
   const ICONS = {
-    doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8M8 9h2"/>',
-    print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/>',
-    ring: '<path d="M4 4h16v16H4zM8 4v16M4 8h-2M4 12h-2M4 16h-2M12 9h5M12 13h5"/>',
-    layers: '<path d="M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>',
     pen: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
     box: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+    marker: '<path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+    glue: '<path d="M8 22h8M10 22V10h4v12M9 10h6l-1-4h-4zM12 2v4"/>',
+    cup: '<path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 2v2M10 2v2M14 2v2"/>',
+    gift: '<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+    heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.6 1.2 2.8 2.5 2.8z"/>',
+    image: '<path d="M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"/>',
+    calendar: '<path d="M3 4h18v18H3zM16 2v4M8 2v4M3 10h18"/>',
   };
   function placeholder(label, icon, a, b) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
@@ -46,49 +55,74 @@
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 
+  // Productos de ejemplo. Las marcas reales las define el cliente.
+  const C = { blue: ["#1F3C8F", "#0A2A6B"], orange: ["#F26A21", "#C2410C"], teal: ["#0F766E", "#134E4A"],
+    green: ["#166534", "#14532D"], slate: ["#475569", "#1E293B"], pink: ["#BE185D", "#831843"],
+    purple: ["#6D28D9", "#4C1D95"], gold: ["#CA8A04", "#C2410C"] };
+  const RAW = [
+    // [sección, categoría, marca, nombre, precio, ícono, color, extras]
+    ["libreria", "Biromes", "BIC", "Birome BIC Cristal azul", 500, "pen", "blue", { featured: true }],
+    ["libreria", "Biromes", "BIC", "Birome BIC Cristal negra", 500, "pen", "slate"],
+    ["libreria", "Biromes", "BIC", "Birome BIC Cristal x 4 colores", 1900, "pen", "orange", { promo: true, promo_price: 1600 }],
+    ["libreria", "Biromes", "Filgo", "Birome Filgo Stick 026 azul", 350, "pen", "blue"],
+    ["libreria", "Biromes", "Simball", "Birome Simball Genio azul", 420, "pen", "teal"],
+    ["libreria", "Lápices", "Faber-Castell", "Lápiz negro HB", 450, "pen", "green"],
+    ["libreria", "Lápices", "Faber-Castell", "Lápices de colores x 12 largos", 4800, "pen", "gold", { featured: true }],
+    ["libreria", "Lápices", "Staedtler", "Lápiz Noris HB", 520, "pen", "gold"],
+    ["libreria", "Lápices", "Filgo", "Lápices de colores x 24", 6900, "pen", "purple"],
+    ["libreria", "Cuadernos", "Rivadavia", "Cuaderno ABC tapa dura 50 hojas", 5200, "book", "blue", { featured: true }],
+    ["libreria", "Cuadernos", "Rivadavia", "Cuaderno universitario rayado 80 hojas", 6400, "book", "teal"],
+    ["libreria", "Cuadernos", "Gloria", "Cuaderno Gloria tapa flexible 48 hojas", 2300, "book", "orange", { promo: true, promo_price: 1900 }],
+    ["libreria", "Cuadernos", "Éxito", "Cuaderno Éxito universitario E7", 5900, "book", "purple"],
+    ["libreria", "Resmas", "Ledesma", "Resma A4 75 g Autor (500 hojas)", 9500, "box", "slate"],
+    ["libreria", "Resmas", "Boreal", "Resma A4 75 g Boreal (500 hojas)", 8900, "box", "blue"],
+    ["libreria", "Marcadores", "Sharpie", "Marcador permanente fino negro", 1500, "marker", "slate"],
+    ["libreria", "Marcadores", "Filgo", "Fibras de colores x 12", 3200, "marker", "orange"],
+    ["libreria", "Marcadores", "Edding", "Resaltador amarillo", 1300, "marker", "gold"],
+    ["libreria", "Adhesivos", "Voligoma", "Adhesivo vinílico 30 ml", 900, "glue", "teal"],
+    ["libreria", "Adhesivos", "Plasticola", "Plasticola 40 g", 1100, "glue", "blue"],
+    ["libreria", "Adhesivos", "Pritt", "Adhesivo en barra 20 g", 2400, "glue", "green", { available: false }],
+    ["regaleria", "Tazas", null, "Taza de cerámica con frase", 6500, "cup", "pink", { featured: true }],
+    ["regaleria", "Tazas", null, "Taza mágica que cambia de color", 9800, "cup", "purple"],
+    ["regaleria", "Tazas", null, "Jarro térmico 350 ml", 12500, "cup", "slate", { promo: true, promo_price: 9900 }],
+    ["regaleria", "Peluches", null, "Peluche osito 25 cm", 11900, "heart", "pink"],
+    ["regaleria", "Peluches", null, "Peluche unicornio 30 cm", 14500, "heart", "purple", { featured: true }],
+    ["regaleria", "Velas y aromas", null, "Vela aromática en frasco", 7800, "flame", "orange"],
+    ["regaleria", "Velas y aromas", null, "Difusor de ambiente con varillas", 10500, "flame", "teal", { promo: true, promo_price: 8400 }],
+    ["regaleria", "Portarretratos", null, "Portarretrato 13 x 18 madera", 6900, "image", "gold"],
+    ["regaleria", "Portarretratos", null, "Portarretrato múltiple x 4 fotos", 13900, "image", "blue"],
+    ["regaleria", "Agendas", null, "Agenda 2027 tapa dura", 15900, "calendar", "blue", { featured: true }],
+    ["regaleria", "Agendas", null, "Anotador con espiral A5", 4200, "calendar", "green"],
+    ["regaleria", "Cajas de regalo", null, "Caja de regalo kraft mediana", null, "gift", "orange"],
+  ];
   const now = Date.now();
-  const SEED = [
-    { name: "Fotocopia blanco y negro A4", category: "Fotocopias", price: 150, featured: true, available: true,
-      description: "Precio por carilla. Simple o doble faz.\nConsultá descuentos por cantidad.\n\n(Producto y precio de ejemplo: editalo desde el panel)",
-      image_url: placeholder("Fotocopias B/N", "doc", "#1F3C8F", "#0A2A6B") },
-    { name: "Impresión color A4", category: "Impresiones", price: 600, featured: true, available: true,
-      description: "Impresión láser color en papel 75 g u obra. Ideal para trabajos prácticos y presentaciones.\n\n(Ejemplo)",
-      image_url: placeholder("Impresión color", "print", "#F26A21", "#C2410C") },
-    { name: "Anillado hasta 100 hojas", category: "Encuadernación", price: 2500, featured: true, available: true,
-      description: "Anillado plástico con tapa transparente y contratapa.\n\n(Ejemplo)",
-      image_url: placeholder("Anillados", "ring", "#2563EB", "#1E3A8A") },
-    { name: "Plastificado A4", category: "Encuadernación", price: 1500, featured: true, available: true,
-      description: "Plastificado brillante para documentos, carteles y credenciales.\n\n(Ejemplo)",
-      image_url: placeholder("Plastificados", "layers", "#0F766E", "#134E4A") },
-    { name: "Impresión de planos A3", category: "Impresiones", price: null, featured: false, available: true,
-      description: "Sin precio cargado: se muestra como \"Consultar\".\n\n(Ejemplo)",
-      image_url: placeholder("Planos A3", "print", "#1D4ED8", "#F26A21") },
-    { name: "Resma A4 75 g (500 hojas)", brand: "Ledesma", category: "Librería", price: 9500, featured: false, available: true,
-      description: "Resma de papel A4 para impresora y fotocopiadora.\n\n(Ejemplo)",
-      image_url: placeholder("Resma A4", "box", "#475569", "#1E293B") },
-    { name: "Birome BIC Cristal azul", brand: "BIC", category: "Librería", price: 500, featured: false, available: true,
-      description: "Birome trazo medio, tinta azul.\n\n(Ejemplo: probá \"Actualizar precios\" con la marca BIC)",
-      image_url: placeholder("BIC Cristal", "pen", "#1F3C8F", "#2563EB") },
-    { name: "Corrector BIC en lápiz", brand: "BIC", category: "Librería", price: 1800, featured: false, available: true,
-      description: "Corrector líquido en lápiz, punta metálica.\n\n(Ejemplo)",
-      image_url: placeholder("BIC Corrector", "pen", "#0F766E", "#1F3C8F") },
-    { name: "Resaltador BIC amarillo", brand: "BIC", category: "Librería", price: 1200, featured: false, available: true,
-      description: "Resaltador fluo punta biselada.\n\n(Ejemplo)",
-      image_url: placeholder("BIC Resaltador", "pen", "#CA8A04", "#C2410C") },
-    { name: "Lápiz negro HB", brand: "Faber-Castell", category: "Librería", price: 450, featured: false, available: true,
-      description: "Lápiz grafito HB.\n\n(Ejemplo)",
-      image_url: placeholder("Lápiz HB", "pen", "#166534", "#14532D") },
-    { name: "Kit escolar de librería", category: "Librería", price: 12900, featured: false, available: false,
-      description: "Marcado como sin stock: se ve en la página con la etiqueta correspondiente.\n\n(Ejemplo)",
-      image_url: placeholder("Kit escolar", "pen", "#F26A21", "#1F3C8F") },
-  ].map((p, i) => ({ ...p, id: "demo-" + i, created_at: new Date(now - i * 3600e3).toISOString() }));
+  const SEED = RAW.map(([section, category, brand, name, price, icon, color, extra = {}], i) => ({
+    id: "demo-" + i, section, category, brand, name, price,
+    description: "Producto de ejemplo. Editalo o borralo desde el panel de administración.",
+    promo: false, promo_price: null, featured: false, available: true,
+    image_url: placeholder(name.split(" ").slice(0, 2).join(" "), icon, ...C[color]),
+    created_at: new Date(now - i * 3600e3).toISOString(),
+    ...extra,
+  }));
 
-  const DEMO_KEY = "fortin_demo_products_v3";
+  const DEMO_KEY = "fortin_demo_products_v4";
   const DEMO_SESSION = "fortin_demo_session";
-  const DEMO_BATCHES = "fortin_demo_batches_v1";
-  const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
-  const matches = (p, f) => p.price !== null && p.price !== undefined && p.price !== "" &&
-    (!f.brand || same(p.brand, f.brand)) && (!f.category || same(p.category, f.category));
+  const DEMO_BATCHES = "fortin_demo_batches_v2";
+
+  function demoLoad() {
+    try {
+      const raw = localStorage.getItem(DEMO_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* sin storage: usamos los de ejemplo */ }
+    return SEED.map((x) => ({ ...x }));
+  }
+  function demoSave(list) {
+    try {
+      localStorage.setItem(DEMO_KEY, JSON.stringify(list));
+    } catch (e) {
+      throw new Error("No se pudo guardar en modo demo (almacenamiento del navegador lleno o bloqueado).");
+    }
+  }
   function batchesLoad() {
     try { return JSON.parse(localStorage.getItem(DEMO_BATCHES)) || []; } catch (e) { return []; }
   }
@@ -106,21 +140,9 @@
     });
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
   }
-
-  function demoLoad() {
-    try {
-      const raw = localStorage.getItem(DEMO_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (e) { /* sin storage: usamos los de ejemplo */ }
-    return SEED.map((x) => ({ ...x }));
-  }
-  function demoSave(list) {
-    try {
-      localStorage.setItem(DEMO_KEY, JSON.stringify(list));
-    } catch (e) {
-      throw new Error("No se pudo guardar en modo demo (almacenamiento del navegador lleno o bloqueado).");
-    }
-  }
+  const matchesBulk = (p, f) => hasPrice(p.price) &&
+    (!f.section || p.section === f.section) &&
+    (!f.brand || same(p.brand, f.brand)) && (!f.category || same(p.category, f.category));
 
   function translateAuth(msg) {
     if (/invalid login/i.test(msg)) return "Email o contraseña incorrectos.";
@@ -157,12 +179,73 @@
   // ---------- API pública ----------
   const API = {
     isDemo,
+    SECTIONS,
 
-    async listProducts() {
+    /** Búsqueda paginada del catálogo. Devuelve { total, items }. */
+    async searchProducts({ section = null, category = null, brand = null, q = "", promo = null,
+      featured = null, sort = "relevance", limit = 24, offset = 0 } = {}) {
       if (isDemo) {
-        return demoLoad().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        const nq = norm(q);
+        let list = demoLoad().filter((p) =>
+          (!section || p.section === section) &&
+          (!category || same(p.category, category)) &&
+          (!brand || same(p.brand, brand)) &&
+          (promo === null || !!p.promo === promo) &&
+          (featured === null || !!p.featured === featured) &&
+          (!nq || norm(`${p.name} ${p.brand || ""} ${p.category || ""}`).includes(nq)));
+        const byNew = (a, b) => new Date(b.created_at) - new Date(a.created_at);
+        const cmpNull = (x, y, dir) => (x === null && y === null ? 0 : x === null ? 1 : y === null ? -1 : dir * (x - y));
+        list.sort((a, b) => {
+          if (sort === "price_asc") return cmpNull(effPrice(a), effPrice(b), 1) || byNew(a, b);
+          if (sort === "price_desc") return cmpNull(effPrice(a), effPrice(b), -1) || byNew(a, b);
+          if (sort === "name") return a.name.localeCompare(b.name, "es") || byNew(a, b);
+          if (sort === "relevance") return (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || byNew(a, b);
+          return byNew(a, b);
+        });
+        return { total: list.length, items: list.slice(offset, offset + limit) };
       }
-      const { data, error } = await sb.from("products").select("*").order("created_at", { ascending: false });
+      const { data, error } = await sb.rpc("search_products", {
+        p_section: section, p_category: category, p_brand: brand, p_q: q || null,
+        p_promo: promo, p_featured: featured, p_sort: sort, p_limit: limit, p_offset: offset,
+      });
+      if (error) throw error;
+      return data;
+    },
+
+    /** Categorías de una sección con sus marcas: [{ name, total, brands: [{ name, total }] }] */
+    async catalogFacets(section) {
+      if (isDemo) {
+        const list = demoLoad().filter((p) => p.section === section);
+        return groupCount(list, "category").map((c) => ({
+          ...c, brands: groupCount(list.filter((p) => same(p.category, c.name)), "brand"),
+        }));
+      }
+      const { data, error } = await sb.rpc("catalog_facets", { p_section: section });
+      if (error) throw error;
+      return data;
+    },
+
+    async getProductsByIds(ids) {
+      if (!ids.length) return [];
+      if (isDemo) return demoLoad().filter((p) => ids.includes(p.id));
+      const { data, error } = await sb.from("products")
+        .select("id,section,name,brand,category,price,promo,promo_price,image_url,available").in("id", ids);
+      if (error) throw error;
+      return data;
+    },
+
+    async adminStats() {
+      if (isDemo) {
+        const l = demoLoad();
+        return {
+          total: l.length,
+          libreria: l.filter((p) => p.section === "libreria").length,
+          regaleria: l.filter((p) => p.section === "regaleria").length,
+          promo: l.filter((p) => p.promo).length,
+          out: l.filter((p) => p.available === false).length,
+        };
+      }
+      const { data, error } = await sb.rpc("admin_stats");
       if (error) throw error;
       return data;
     },
@@ -208,7 +291,8 @@
         const blob = await compressImage(file, 900, 0.8);
         return blobToDataURL(blob);
       }
-      const blob = await compressImage(file, 1400, 0.85);
+      // 1000 px y calidad 0.8 → ~60-120 KB por foto (10.000 fotos ≈ 1 GB)
+      const blob = await compressImage(file, 1000, 0.8);
       const ext = blob.type === "image/webp" ? "webp" : (file.name.split(".").pop() || "jpg").toLowerCase();
       const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const { error } = await sb.storage.from(cfg.storageBucket)
@@ -236,39 +320,43 @@
       return data;
     },
 
-    async previewPriceUpdate({ brand = null, category = null }) {
+    async previewPriceUpdate({ section = null, brand = null, category = null }) {
       if (isDemo) {
-        const list = demoLoad().filter((p) => matches(p, { brand, category }));
+        const list = demoLoad().filter((p) => matchesBulk(p, { section, brand, category }));
         const sample = [...list].sort((a, b) => a.name.localeCompare(b.name, "es")).slice(0, 3)
           .map((p) => ({ name: p.name, price: p.price }));
         return { total: list.length, sample };
       }
-      const { data, error } = await sb.rpc("preview_price_update", { p_brand: brand, p_category: category });
+      const { data, error } = await sb.rpc("preview_price_update",
+        { p_brand: brand, p_category: category, p_section: section });
       if (error) throw error;
       return data;
     },
 
-    async applyPriceUpdate({ brand = null, category = null, percent, round = 1 }) {
+    async applyPriceUpdate({ section = null, brand = null, category = null, percent, round = 1 }) {
       if (isDemo) {
         const list = demoLoad();
         const r = Math.max(Number(round) || 1, 1);
+        const calc = (v) => Math.max(Math.round((Number(v) * (1 + percent / 100)) / r) * r, 0);
         const old = {};
         list.forEach((p) => {
-          if (!matches(p, { brand, category })) return;
-          old[p.id] = p.price;
-          p.price = Math.max(Math.round((Number(p.price) * (1 + percent / 100)) / r) * r, 0);
+          if (!matchesBulk(p, { section, brand, category })) return;
+          old[p.id] = [p.price, p.promo_price ?? null];
+          p.price = calc(p.price);
+          if (hasPrice(p.promo_price)) p.promo_price = calc(p.promo_price);
         });
         demoSave(list);
         const batch = {
           id: Date.now(), created_at: new Date().toISOString(), percent, reverted_at: null,
-          description: brand ? `Marca: ${brand}` : category ? `Categoría: ${category}` : "Todos los productos",
+          description: brand ? `Marca: ${brand}` : category ? `Categoría: ${category}`
+            : section ? `Toda la ${SECTIONS[section].toLowerCase()}` : "Todos los productos",
           affected: Object.keys(old).length, old,
         };
         batchesSave([batch, ...batchesLoad()]);
         return { batch_id: batch.id, affected: batch.affected };
       }
       const { data, error } = await sb.rpc("apply_price_update", {
-        p_brand: brand, p_category: category, p_percent: percent, p_round: round,
+        p_brand: brand, p_category: category, p_percent: percent, p_round: round, p_section: section,
       });
       if (error) throw error;
       return data;
@@ -289,7 +377,11 @@
         if (batches.some((x) => x.id > b.id && !x.reverted_at)) throw new Error("Primero deshacé los cambios más recientes.");
         const list = demoLoad();
         let n = 0;
-        list.forEach((p) => { if (p.id in b.old) { p.price = b.old[p.id]; n++; } });
+        list.forEach((p) => {
+          if (!(p.id in b.old)) return;
+          [p.price, p.promo_price] = b.old[p.id];
+          n++;
+        });
         demoSave(list);
         b.reverted_at = new Date().toISOString();
         batchesSave(batches);
@@ -338,11 +430,13 @@
     style: "currency", currency: cfg.currency.code, maximumFractionDigits: 0,
   });
   window.FortinUtils = {
-    price: (v) => (v === null || v === undefined || v === "" ? "Consultar" : fmt.format(Number(v))),
+    price: (v) => (hasPrice(v) ? fmt.format(Number(v)) : "Consultar"),
+    effPrice,
+    hasPrice,
     esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
-    waLink: (text) =>
-      `https://wa.me/${cfg.business.whatsapp}?text=${encodeURIComponent(text)}`,
+    waLink: (text, number = cfg.business.whatsapp) =>
+      `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
   };
 
   window.FortinAPI = API;

@@ -63,22 +63,34 @@
 
       <div class="stats">
         <div class="stat"><span>Total</span><b id="sTotal">0</b></div>
-        <div class="stat"><span>Destacados</span><b id="sFeat">0</b></div>
+        <div class="stat"><span>Librería</span><b id="sLib">0</b></div>
+        <div class="stat"><span>Regalería</span><b id="sReg">0</b></div>
+        <div class="stat"><span>En promo</span><b id="sPromo">0</b></div>
         <div class="stat"><span>Sin stock</span><b id="sOut">0</b></div>
-        <div class="stat"><span>Categorías</span><b id="sCats">0</b></div>
       </div>
 
       <div class="toolbar">
         <label class="search">
           <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"/></svg>
-          <input type="search" id="q" placeholder="Buscar en mis productos..." />
+          <input type="search" id="q" placeholder="Buscar por nombre, marca o categoría..." />
         </label>
+        <select id="fSection" aria-label="Filtrar por sección">
+          <option value="">Todas las secciones</option>
+          <option value="libreria">Librería</option>
+          <option value="regaleria">Regalería</option>
+        </select>
+        <select id="fPromo" aria-label="Filtrar promos">
+          <option value="">Todos</option>
+          <option value="1">Solo promos</option>
+        </select>
       </div>
+      <p class="muted a-count" id="aCount"></p>
 
       <div class="a-list" id="list"></div>
       <div class="empty" id="aEmpty" hidden>
-        <p>Todavía no hay productos. ¡Cargá el primero!</p>
+        <p>No hay productos para mostrar.</p>
       </div>
+      <div class="more" id="aMoreWrap" hidden><button class="btn btn--outline" id="aMore">Cargar más</button></div>
     </main>
   </div>
 
@@ -91,7 +103,20 @@
         <button type="button" class="modal__close" data-close aria-label="Cerrar">✕</button>
       </div>
       <div class="drawer__body">
-        <label>Nombre del producto *<input name="name" required maxlength="120" placeholder="Ej: Anillado hasta 100 hojas" /></label>
+        <label>Nombre del producto *<input name="name" required maxlength="120" placeholder="Ej: Birome BIC Cristal azul" /></label>
+        <div class="form__row">
+          <label>Sección *
+            <select name="section">
+              <option value="libreria">Librería</option>
+              <option value="regaleria">Regalería</option>
+            </select>
+          </label>
+          <label>Categoría<input name="category" list="cats" maxlength="60" placeholder="Ej: Biromes" /></label>
+        </div>
+        <div class="form__row">
+          <label>Marca<input name="brand" list="brands" maxlength="60" placeholder="Ej: BIC" /></label>
+          <label>Precio ($)<input name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="Vacío = Consultar" /></label>
+        </div>
         <label class="field-label">Foto</label>
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="Subir foto">
           <img id="preview" alt="" hidden />
@@ -106,17 +131,16 @@
           <button type="button" class="link link--danger" id="removeImg">Quitar foto</button>
         </div>
 
-        <div class="form__row">
-          <label>Marca<input name="brand" list="brands" maxlength="60" placeholder="Ej: BIC" /></label>
-          <label>Categoría<input name="category" list="cats" maxlength="60" placeholder="Ej: Librería" /></label>
-        </div>
-        <label>Precio ($)<input name="price" type="number" min="0" step="1" inputmode="numeric" placeholder="Vacío = Consultar" /></label>
         <datalist id="cats"></datalist>
         <datalist id="brands"></datalist>
         <label>Descripción<textarea name="description" rows="5" maxlength="2000" placeholder="Detalles, medidas, condiciones..."></textarea></label>
 
+        <div class="promo-box">
+          <label class="toggle"><input type="checkbox" name="promo" /><span></span> En promo <small>(aparece en la sección Promos)</small></label>
+          <label id="promoPriceWrap" hidden>Precio de promo ($)<input name="promo_price" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej: 1600" /></label>
+        </div>
         <div class="toggles">
-          <label class="toggle"><input type="checkbox" name="featured" /><span></span> Destacado <small>(aparece arriba en la página)</small></label>
+          <label class="toggle"><input type="checkbox" name="featured" /><span></span> Destacado <small>(aparece primero en la tienda)</small></label>
           <label class="toggle"><input type="checkbox" name="available" checked /><span></span> Disponible <small>(si no, muestra "Sin stock")</small></label>
         </div>
         <p class="form-error" id="formError" role="alert"></p>
@@ -144,6 +168,8 @@
           <select name="scope">
             <option value="brand">Una marca</option>
             <option value="category">Una categoría</option>
+            <option value="libreria">Toda la librería</option>
+            <option value="regaleria">Toda la regalería</option>
             <option value="all">Todos los productos</option>
           </select>
         </label>

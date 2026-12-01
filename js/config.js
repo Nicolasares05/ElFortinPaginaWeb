@@ -15,14 +15,26 @@ window.FORTIN_CONFIG = {
   // --- Datos del negocio ---
   business: {
     name: "El Fortín",
-    whatsapp: "5491100000000",            // código de país + área + número, sin + ni espacios
-    phone: "+54 9 11 0000-0000",
-    email: "contacto@elfortin.com",
-    address: "Av. Siempre Viva 123, Buenos Aires",
-    hours: "Lunes a Sábado · 9 a 20 hs",
-    instagram: "https://instagram.com/",
-    facebook: "https://facebook.com/",
+    years: 20,
+
+    // WhatsApp para COMPRAS de la web (carrito y consultas de productos).
+    // ⚠️ PENDIENTE: el cliente lo pasa. Formato: 549 + código de área + número, sin espacios.
+    whatsapp: "5491100000000",
+
+    // WhatsApp SOLO para impresiones, fotocopias y anillados (no se piden por la web)
+    printWhatsapps: [
+      { label: "11 2716-7836", number: "5491127167836" },
+      { label: "11 3238-3494", number: "5491132383494" },
+    ],
+
+    address: "Av. Siempre Viva 123, Buenos Aires", // ⚠️ PENDIENTE
+    hours: "Lunes a Sábado · 9 a 20 hs",           // ⚠️ PENDIENTE
+    instagram: "https://instagram.com/",           // ⚠️ PENDIENTE
+    facebook: "https://facebook.com/",             // ⚠️ PENDIENTE
   },
+
+  // Formas de pago (se muestran en el flyer y en el carrito)
+  payments: ["Transferencia", "Efectivo"],
 
   // --- Moneda ---
   currency: { locale: "es-AR", code: "ARS" },
