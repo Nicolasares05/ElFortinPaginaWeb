@@ -20,7 +20,8 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
 
 - [ ] **WhatsApp de compras** (el del carrito): `business.whatsapp` en `js/config.js`.
 - [ ] **Marcas** de cada categoría de librería (se cargan desde el panel con “+ Agregar marca”).
-- [ ] Dirección, horarios, Instagram y Facebook (`js/config.js`).
+- [ ] Dirección, horarios, Instagram y Facebook (`js/config.js`, en `business` y en `seo`).
+- [ ] Link de Google Maps del local y Perfil de Empresa en Google.
 - [ ] Dominio.
 
 ---
@@ -70,7 +71,7 @@ Los textos de la portada, "Nosotros", etc. están en `index.html`.
 
 Opción recomendada: **Netlify** o **Vercel**.
 1. Creá una cuenta e importá este repositorio de GitHub (*Add new site → Import from Git*).
-2. No hace falta configurar nada: no hay comando de build y la carpeta de publicación es la raíz.
+2. No hace falta configurar nada: `vercel.json` ya le indica a Vercel que corra `scripts/build.mjs` y publique la carpeta `dist/`.
 3. Cada vez que hagas cambios en GitHub, la página se actualiza sola.
 
 Los **productos** no necesitan volver a publicarse: se cargan desde el panel y se ven al instante.
@@ -84,7 +85,25 @@ Opciones:
 - **Opción B: un .com.ar en [NIC Argentina](https://nic.ar).** Es muy barato, por ejemplo `elfortincopias.com.ar`.
 - **Opción C: intentar comprar elfortin.com.** Se le puede hacer una oferta al dueño actual con el servicio de *Domain Broker* de GoDaddy. Puede ser caro y no siempre lo venden.
 
-Con el dominio comprado, en Netlify o Vercel entrá a **Domain settings → Add domain** y seguí las instrucciones para apuntar los DNS. El certificado HTTPS es automático.
+### Conectar el dominio en Vercel
+1. Vercel → proyecto **elfortin** → **Settings → Domains** → escribir el dominio (ej. `elfortincopias.com`) → **Add**. Agregar también `www.` y dejar una de las dos como principal (Vercel ofrece redirigir la otra).
+2. Vercel muestra los registros DNS que hay que cargar donde se compró el dominio (NIC Argentina, Namecheap, etc.). El certificado HTTPS es automático.
+3. Cuando diga **Valid Configuration**, ir a **Deployments → ⋯ → Redeploy** (o subir cualquier cambio). Así la página toma el dominio nuevo en los links para Google y WhatsApp.
+
+> No hay que tocar código: al publicar, `scripts/build.mjs` toma el dominio de producción que informa Vercel y lo pone en `robots.txt`, `sitemap.xml`, la dirección canónica y la vista previa al compartir.
+
+## 5. Que aparezca en Google
+
+Ya está hecho en la página: título y descripción, `robots.txt` (el panel no se muestra en Google), `sitemap.xml`, vista previa al compartir (`img/og-image.jpg`), íconos y la ficha del negocio para Google (schema.org `Store`), que se arma sola desde `js/config.js`.
+
+Falta (con el dominio ya conectado):
+1. **Completar `seo` en `js/config.js`**: dirección, barrio, código postal, link de Google Maps y horarios. Lo que quede vacío no se le envía a Google.
+2. **Google Search Console** (gratis): https://search.google.com/search-console → **Agregar propiedad → Dominio** → escribir el dominio → copiar el registro **TXT** que da Google y cargarlo en los DNS del dominio → **Verificar**.
+   - Alternativa: propiedad **Prefijo de URL** con el método **Etiqueta HTML**: copiar solo el código (`content="..."`) en `seo.googleVerification` de `js/config.js` y publicar.
+3. En Search Console → **Sitemaps** → enviar `sitemap.xml`. Después, en **Inspección de URLs**, pegar la dirección de la página y tocar **Solicitar indexación**. Google tarda de unos días a un par de semanas en mostrarla.
+4. **Perfil de Empresa en Google** (lo más importante para un local): https://www.google.com/business → cargar el local con dirección, horarios, fotos y **el link de la página**. Google lo verifica (llamada, video o postal). Es lo que aparece en Google Maps y al buscar “librería” en la zona.
+
+> Google encuentra la tienda como una sola página: los productos no tienen una dirección propia cada uno, así que no aparecen sueltos en las búsquedas.
 
 ## Estructura
 
@@ -98,5 +117,10 @@ js/data.js          Conexión con la base de datos / modo demo
 js/main.js          Lógica de la página
 js/admin.js         Lógica del panel
 supabase/schema.sql Script de la base de datos
+scripts/build.mjs   Preparación al publicar (dominio, sitemap, datos para Google)
+vercel.json         Configuración de Vercel (usa scripts/build.mjs, publica dist/)
+robots.txt          Reglas para buscadores (con el dominio que pone build.mjs)
+sitemap.xml         Mapa del sitio para Google
+site.webmanifest    Nombre e íconos para celulares
 img/logo.svg        Logo
 ```

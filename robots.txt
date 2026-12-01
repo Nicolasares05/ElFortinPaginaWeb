@@ -1,0 +1,6 @@
+# El Fortín · reglas para buscadores (Google, Bing, etc.)
+User-agent: *
+Allow: /
+Disallow: /admin.html
+
+Sitemap: __SITE_URL__/sitemap.xml

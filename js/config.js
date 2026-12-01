@@ -27,10 +27,23 @@ window.FORTIN_CONFIG = {
       { label: "11 3238-3494", number: "5491132383494" },
     ],
 
-    address: "Av. Siempre Viva 123, Buenos Aires", // ⚠️ PENDIENTE
+    address: "Av. Siempre Viva 123, Buenos Aires", // ⚠️ PENDIENTE (texto que se ve en la página)
     hours: "Lunes a Sábado · 9 a 20 hs",           // ⚠️ PENDIENTE
     instagram: "https://instagram.com/",           // ⚠️ PENDIENTE
     facebook: "https://facebook.com/",             // ⚠️ PENDIENTE
+  },
+
+  // --- Google ---
+  // Estos datos se le pasan a Google para que muestre bien el negocio.
+  // Lo que quede vacío ("") no se envía. ⚠️ PENDIENTE: completar con los datos reales.
+  seo: {
+    street: "",          // ej: "Av. Rivadavia 1234"
+    city: "",            // ej: "Caballito"
+    region: "Buenos Aires",
+    postalCode: "",      // ej: "C1406"
+    mapsUrl: "",         // link de Google Maps del local
+    openingHours: [],    // ej: ["Mo-Fr 09:00-20:00", "Sa 09:00-13:00"]
+    googleVerification: "", // código de Google Search Console (solo si se usa el método "etiqueta HTML")
   },
 
   // Formas de pago (se muestran en el flyer y en el carrito)
