@@ -296,5 +296,13 @@ grant execute on function public.preview_price_update(text, text, text)         
 grant execute on function public.apply_price_update(text, text, numeric, integer, text)       to authenticated;
 grant execute on function public.revert_price_update(bigint)                                  to authenticated;
 
+-- Permisos sobre las tablas (los proyectos nuevos de Supabase no los dan solos).
+-- Las reglas de seguridad (RLS) de arriba siguen decidiendo qué puede hacer cada uno.
+grant usage on schema public to anon, authenticated;
+grant select on public.products to anon, authenticated;
+grant insert, update, delete on public.products to authenticated;
+grant select, insert, update, delete on public.brands, public.price_batches, public.price_history to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Más tiempo para operaciones grandes (ej: actualizar miles de precios de una vez)
 alter role authenticated set statement_timeout = '120s';
