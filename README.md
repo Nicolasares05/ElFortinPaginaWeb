@@ -16,6 +16,13 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
 - **Actualizar precios en masa**: botón *“% Actualizar precios”*: por marca, categoría, toda la librería, toda la regalería o todo. Vista previa, confirmación, historial y **Deshacer**. También ajusta el precio de promo.
 - **Tecnología**: HTML, CSS y JavaScript puros, sin compilar nada. Datos, fotos y login en [Supabase](https://supabase.com) (plan gratis alcanza para ~10.000 productos; ver "Capacidad").
 
+## Direcciones
+
+- **Tienda:** https://elfortin-psi.vercel.app
+- **Panel de administración:** https://elfortin-psi.vercel.app/admin.html
+
+(Cuando se conecte el dominio propio, cambian a `https://DOMINIO` y `https://DOMINIO/admin.html`.)
+
 ## Pendiente del cliente
 
 - [ ] **WhatsApp de compras** (el del carrito): `business.whatsapp` en `js/config.js`.
