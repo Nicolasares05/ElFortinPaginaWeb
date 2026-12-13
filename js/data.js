@@ -514,6 +514,47 @@
       return data;
     },
 
+    // --- Avisos por email ---
+    async getNotifySettings() {
+      if (isDemo) {
+        try { return JSON.parse(localStorage.getItem("fortin_demo_notify")) || { open_hour: 9, close_hour: 20, closed_days: [0] }; }
+        catch (e) { return { open_hour: 9, close_hour: 20, closed_days: [0] }; }
+      }
+      const { data, error } = await sb.from("notify_settings").select("*").eq("id", 1).maybeSingle();
+      if (error) {
+        if (/notify_settings|does not exist|schema cache/i.test(error.message)) return { notInstalled: true };
+        throw error;
+      }
+      return data || { notInstalled: true };
+    },
+    async saveNotifySettings(v) {
+      const row = { owner_email: v.owner_email, open_hour: v.open_hour, close_hour: v.close_hour, closed_days: v.closed_days, site_url: v.site_url };
+      if (isDemo) {
+        try { localStorage.setItem("fortin_demo_notify", JSON.stringify(row)); } catch (e) { /* ignorar */ }
+        return row;
+      }
+      const { error } = await sb.from("notify_settings").update(row).eq("id", 1);
+      if (error) throw error;
+      return row;
+    },
+    async notifyStatus() {
+      if (isDemo) return { has_key: false, demo: true };
+      const { data, error } = await sb.rpc("notify_status");
+      if (error) throw error;
+      return data;
+    },
+    async sendTestEmail() {
+      if (isDemo) throw new Error("En modo demo no se envían emails.");
+      const { data, error } = await sb.rpc("send_test_email");
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async testEmailResult(id) {
+      const { data, error } = await sb.rpc("test_email_result", { p_id: id });
+      if (error) throw error;
+      return data;
+    },
+
     // --- Marcas (lista de marcas por sección y categoría) ---
     async listBrands() {
       if (isDemo) {

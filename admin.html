@@ -118,7 +118,10 @@
             <h1>Pedidos</h1>
             <p class="muted">Confirmá la venta para descontar el stock. Después marcá pagado, listo y entregado.</p>
           </div>
-          <button class="btn btn--outline" id="notifBtn" hidden>🔔 Activar avisos en esta compu</button>
+          <div class="a-title__btns">
+            <button class="btn btn--outline" id="notifBtn" hidden>🔔 Avisos en esta compu</button>
+            <button class="btn btn--outline" id="mailBtn">✉️ Avisos por email</button>
+          </div>
         </div>
         <div class="o-stats">
           <button class="o-stat" data-ofilter="new"><span>Nuevos para confirmar</span><b id="oNew">0</b></button>
@@ -291,6 +294,37 @@
       <div class="bulk__hist">
         <h3>Últimos cambios de precios</h3>
         <div id="bulkHist"></div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Avisos por email -->
+  <div class="modal" id="mailModal" hidden>
+    <div class="modal__backdrop" data-mailclose></div>
+    <form class="bulk card form" id="mailForm" novalidate>
+      <div class="bulk__head">
+        <div>
+          <h2>Avisos por email</h2>
+          <p class="muted">Un email cuando entra un pedido, recordatorios si queda sin confirmar y un resumen al abrir el local.</p>
+        </div>
+        <button type="button" class="modal__close" data-mailclose aria-label="Cerrar">✕</button>
+      </div>
+      <div class="mail-status" id="mailStatus"></div>
+      <label>Email que recibe los avisos *<input name="owner_email" type="text" inputmode="email" autocomplete="email" placeholder="ej: elfortin@gmail.com" /></label>
+      <p class="muted mail-help">Podés poner más de uno separados por coma. Mientras no tengan dominio propio, tiene que ser <b>el mismo email con el que crearon la cuenta de Resend</b>.</p>
+      <div class="form__row">
+        <label>Abre a las<select name="open_hour"></select></label>
+        <label>Cierra a las<select name="close_hour"></select></label>
+      </div>
+      <fieldset class="days">
+        <legend>Días sin recordatorios (local cerrado)</legend>
+        <div class="days__opts" id="mailDays"></div>
+      </fieldset>
+      <p class="muted mail-help">Los avisos de pedido nuevo llegan siempre. Los recordatorios (2 h y 24 h sin confirmar) y el resumen diario solo dentro del horario.</p>
+      <p class="form-error" id="mailError" role="alert"></p>
+      <div class="bulk__btns">
+        <button type="button" class="btn btn--outline" id="mailTest">Enviar email de prueba</button>
+        <button type="submit" class="btn btn--primary" id="mailSave">Guardar</button>
       </div>
     </form>
   </div>

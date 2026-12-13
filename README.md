@@ -74,6 +74,24 @@ Los textos de la portada, "Nosotros", etc. están en `index.html`.
 
 **Logo:** `img/logo.svg` es el logo en vector (tipografías convertidas a trazos, se ve nítido en cualquier tamaño). Los colores son azul `#2A3482` y naranja `#E8642E`.
 
+## Avisos por email (pedidos nuevos y recordatorios)
+
+Al dueño le llega un **email cuando entra un pedido**, un **recordatorio** si un pedido queda más de 2 h sin confirmar, otro **urgente** a las 24 h, y un **resumen diario** al abrir el local. Los recordatorios respetan el horario y los días cerrados. Se envían con [Resend](https://resend.com) (gratis hasta 3.000 por mes).
+
+1. **Crear la cuenta de Resend** con el email donde tienen que llegar los avisos → **API Keys → Create API Key** (permiso *Sending access*) → copiar la clave (empieza con `re_`).
+2. **Supabase → SQL Editor → New query**: pegar todo `supabase/avisos-email.sql` → **Run**.
+3. **Guardar la clave en la bóveda de Supabase** (nueva consulta, reemplazando la clave):
+   ```sql
+   select vault.create_secret('re_TU_CLAVE', 'resend_api_key', 'Clave de Resend para avisos de pedidos');
+   ```
+   La clave queda guardada en Supabase, no en el código ni en la página. Para cambiarla después:
+   ```sql
+   select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_CLAVE_NUEVA');
+   ```
+4. **Panel → Pedidos → ✉️ Avisos por email**: cargar el email, el horario del local y los días cerrados → **Guardar** → **Enviar email de prueba**.
+
+> Mientras no haya **dominio propio verificado en Resend**, solo se puede enviar desde `onboarding@resend.dev` y **al mismo email de la cuenta de Resend**. Con el dominio verificado se puede cambiar el remitente (por ej. `pedidos@dominio.com`) y sumar más destinatarios o emails al comprador.
+
 ## Capacidad (~10.000 productos)
 
 - La base de datos de 10.000 productos ocupa pocos MB: entra de sobra en el plan gratis (500 MB).

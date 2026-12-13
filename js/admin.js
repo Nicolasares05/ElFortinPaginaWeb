@@ -244,6 +244,7 @@
     else if (!$("#editor").hidden) closeEditor();
     else if (!$("#bulk").hidden) closeBulk();
     else if (!$("#brandModal").hidden) closeBrands();
+    else if (!$("#mailModal").hidden) closeMail();
   });
 
   // Imagen
@@ -704,11 +705,20 @@
     if (h < 24) return `hace ${h} h`;
     return new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   };
-  const waBuyer = (o) => {
-    let d = String(o.customer_phone || "").replace(/\D/g, "");
+  // Teléfono argentino → número de WhatsApp (ej: "011 15 5555-1234" → 5491155551234)
+  const waNumber = (phone) => {
+    let d = String(phone || "").replace(/\D/g, "");
+    if (d.startsWith("549") && d.length === 13) return d;
+    if (d.startsWith("54") && (d.length === 12 || d.length === 14)) d = d.slice(2);
+    if (d.startsWith("9") && d.length === 11) d = d.slice(1);
     if (d.startsWith("0")) d = d.slice(1);
-    if (d.length === 10) d = "549" + d;          // 11 2345 6789 → 5491123456789
-    else if (d.startsWith("54") && !d.startsWith("549")) d = "549" + d.slice(2);
+    if (d.length === 12) {
+      for (const n of [2, 3, 4]) if (d.slice(n, n + 2) === "15") { d = d.slice(0, n) + d.slice(n + 2); break; }
+    }
+    return d.length === 10 ? "549" + d : d;
+  };
+  const waBuyer = (o) => {
+    const d = waNumber(o.customer_phone);
     return `https://wa.me/${d}?text=${encodeURIComponent(`Hola ${o.customer_name.split(" ")[0]}! Te escribo de El Fortín por tu pedido #${o.number}.`)}`;
   };
 
@@ -854,6 +864,87 @@
     clearInterval(watchTimer);
     watchTimer = setInterval(refreshCounts, 45000);
   }
+  // ---------- Avisos por email ----------
+  const mailModal = $("#mailModal"), mfm = $("#mailForm");
+  const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  mfm.open_hour.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`).join("");
+  mfm.close_hour.innerHTML = Array.from({ length: 24 }, (_, k) => `<option value="${k + 1}">${String(k + 1).padStart(2, "0")}:00</option>`).join("");
+  $("#mailDays").innerHTML = DAYS.map((d, k) => `<label class="day"><input type="checkbox" value="${k}" /><span>${d}</span></label>`).join("");
+  const mailStatus = (html, cls = "") => { $("#mailStatus").className = "mail-status " + cls; $("#mailStatus").innerHTML = html; };
+
+  async function openMail() {
+    $("#mailError").textContent = "";
+    mailStatus("Cargando...");
+    mailModal.hidden = false;
+    document.body.classList.add("no-scroll");
+    let st, cfgN;
+    try { [cfgN, st] = await Promise.all([API.getNotifySettings(), API.notifyStatus().catch(() => null)]); }
+    catch (e) { mailStatus("No se pudo cargar la configuración: " + esc(errMsg(e)), "is-err"); return; }
+    if (cfgN.notInstalled) {
+      mailStatus("⚠️ Falta instalar los avisos en Supabase: corré el archivo <b>supabase/avisos-email.sql</b> en el SQL Editor.", "is-err");
+      return;
+    }
+    mfm.owner_email.value = cfgN.owner_email || "";
+    mfm.open_hour.value = cfgN.open_hour ?? 9;
+    mfm.close_hour.value = cfgN.close_hour ?? 20;
+    const closed = cfgN.closed_days || [0];
+    $("#mailDays").querySelectorAll("input").forEach((i) => { i.checked = closed.includes(Number(i.value)); });
+    if (st && st.demo) mailStatus("Modo demo: se guarda la configuración, pero no se envían emails.", "is-warn");
+    else if (st && st.has_key) mailStatus("✅ Clave de Resend cargada. Guardá el email y probá el envío.", "is-ok");
+    else mailStatus("⚠️ Falta cargar la clave de Resend en Supabase (ver el README, sección “Avisos por email”).", "is-warn");
+  }
+  function closeMail() { mailModal.hidden = true; document.body.classList.remove("no-scroll"); }
+
+  function mailValues() {
+    const emails = mfm.owner_email.value.split(",").map((e) => e.trim()).filter(Boolean);
+    const bad = emails.find((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    if (!emails.length) throw new Error("Escribí el email que recibe los avisos.");
+    if (bad) throw new Error(`"${bad}" no parece un email válido.`);
+    const open = Number(mfm.open_hour.value), close = Number(mfm.close_hour.value);
+    if (close <= open) throw new Error("La hora de cierre tiene que ser después de la de apertura.");
+    return {
+      owner_email: emails.join(", "), open_hour: open, close_hour: close,
+      closed_days: [...$("#mailDays").querySelectorAll("input:checked")].map((i) => Number(i.value)),
+      site_url: location.origin + location.pathname.replace(/[^/]*$/, ""),
+    };
+  }
+  mfm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#mailError").textContent = "";
+    try {
+      await API.saveNotifySettings(mailValues());
+      toast("Avisos por email guardados ✔");
+    } catch (err) { $("#mailError").textContent = errMsg(err); }
+  });
+  $("#mailTest").addEventListener("click", async () => {
+    $("#mailError").textContent = "";
+    const btn = $("#mailTest");
+    btn.disabled = true;
+    try {
+      await API.saveNotifySettings(mailValues());
+      const id = await API.sendTestEmail();
+      mailStatus("Enviando email de prueba...", "");
+      let r = null;
+      for (let k = 0; k < 8 && !(r && r.done); k++) {
+        await new Promise((res) => setTimeout(res, 1500));
+        r = await API.testEmailResult(id).catch(() => null);
+      }
+      if (r && r.done && r.status >= 200 && r.status < 300) {
+        mailStatus(`✅ Resend aceptó el email. Revisá la bandeja de entrada de <b>${esc(mfm.owner_email.value)}</b> (y la carpeta de spam).`, "is-ok");
+      } else if (r && r.done) {
+        let msg = r.body || "";
+        try { msg = JSON.parse(r.body).message || msg; } catch (e2) { /* texto plano */ }
+        mailStatus(`❌ Resend no lo envió (código ${r.status}): ${esc(msg)}`, "is-err");
+      } else {
+        mailStatus("El email se mandó a la cola. Si en unos minutos no llega, revisá la clave de Resend.", "is-warn");
+      }
+    } catch (err) {
+      $("#mailError").textContent = errMsg(err);
+    } finally { btn.disabled = false; }
+  });
+  $("#mailBtn").addEventListener("click", openMail);
+  mailModal.addEventListener("click", (e) => { if (e.target.closest("[data-mailclose]")) closeMail(); });
+
   $("#notifBtn").addEventListener("click", async () => {
     try { await Notification.requestPermission(); } catch (e) { /* ignorar */ }
     $("#notifBtn").hidden = Notification.permission !== "default";

@@ -229,3 +229,19 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
   .o-card__actions .btn { flex: 1 1 auto; }
   .a-tab { padding: .7rem .8rem; font-size: .95rem; }
 }
+
+/* Avisos por email */
+#mailModal { place-items: center; padding: 16px; }
+.mail-status { border-radius: 12px; padding: .7rem .9rem; font-size: .88rem; background: var(--blue-50); }
+.mail-status.is-ok { background: #DCFCE7; color: #14532D; }
+.mail-status.is-warn { background: var(--orange-100); color: #7C2D12; }
+.mail-status.is-err { background: #FEE2E2; color: #7F1D1D; }
+.mail-help { font-size: .8rem; margin: -.5rem 0 0; }
+.days { border: 0; padding: 0; margin: 0; }
+.days legend { font-size: .88rem; font-weight: 700; color: var(--ink); margin-bottom: .4rem; padding: 0; }
+.days__opts { display: flex; flex-wrap: wrap; gap: .4rem; }
+.day { display: inline-flex !important; cursor: pointer; }
+.day input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.day span { border: 1.5px solid var(--line); border-radius: 999px; padding: .35rem .8rem; font-size: .85rem; font-weight: 700; color: var(--text); }
+.day input:checked + span { background: var(--blue-700); border-color: var(--blue-700); color: #fff; }
+.day input:focus-visible + span { outline: 3px solid var(--orange-500); outline-offset: 2px; }
