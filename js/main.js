@@ -105,14 +105,20 @@
   const discount = (p) => (p.promo && hasPrice(p.promo_price) && hasPrice(p.price) && Number(p.price) > 0
     ? Math.round((1 - p.promo_price / p.price) * 100) : 0);
 
+  // Stock: vacío = no se controla; 0 o menos = sin stock
+  const isOut = (p) => p.available === false || (hasPrice(p.stock) && Number(p.stock) <= 0);
+  const maxQty = (p) => (hasPrice(p.stock) ? Math.max(0, Math.min(99, Number(p.stock))) : 99);
+  const lowStock = (p) => !isOut(p) && hasPrice(p.stock) && Number(p.stock) <= 3;
+
   const card = (p) => {
     const off = discount(p);
-    const out = p.available === false;
+    const out = isOut(p);
     return `
     <article class="product reveal" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Ver ${esc(p.name)}">
       <div class="product__media">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" />` : `<div class="product__noimg"><img src="img/logo.svg" alt="" /></div>`}
-        ${out ? `<span class="badge badge--out">Sin stock</span>` : p.promo ? `<span class="badge">${off > 0 ? `-${off}%` : "Promo"}</span>` : ""}
+        ${out ? `<span class="badge badge--out">Sin stock</span>` : p.promo ? `<span class="badge">${off > 0 ? `-${off}%` : "Promo"}</span>`
+          : lowStock(p) ? `<span class="badge badge--low">¡Últimas ${Number(p.stock)}!</span>` : ""}
       </div>
       <div class="product__body">
         ${p.brand || p.category ? `<span class="product__cat">${esc([p.brand, p.category].filter(Boolean).join(" · "))}</span>` : ""}
@@ -277,7 +283,7 @@
   function openModal(p) {
     current = p;
     lastFocus = document.activeElement;
-    const out = p.available === false;
+    const out = isOut(p);
     $("#mImg").src = p.image_url || "img/logo.svg";
     $("#mImg").alt = p.name;
     $("#mCat").textContent = [SECTIONS[p.section], p.brand, p.category].filter(Boolean).join(" · ");
@@ -285,6 +291,7 @@
     $("#mPrice").innerHTML = priceHtml(p);
     $("#mDesc").textContent = p.description || "";
     $("#mQty").value = 1;
+    $("#mQty").max = maxQty(p);
     $("#mBuy").hidden = out;
     $("#mOut").hidden = !out;
     $("#mWa").href = waLink(`Hola El Fortín! Quería consultar por "${p.name}"${hasPrice(effPrice(p)) ? ` (${price(effPrice(p))})` : ""}.`);
@@ -300,11 +307,11 @@
   modal.addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) closeModal();
     const q = e.target.closest("[data-q]");
-    if (q) $("#mQty").value = Math.min(999, Math.max(1, (parseInt($("#mQty").value, 10) || 1) + Number(q.dataset.q)));
+    if (q && current) $("#mQty").value = Math.min(maxQty(current), Math.max(1, (parseInt($("#mQty").value, 10) || 1) + Number(q.dataset.q)));
   });
   $("#mAdd").addEventListener("click", () => {
     if (!current) return;
-    addToCart(current, Math.min(999, Math.max(1, parseInt($("#mQty").value, 10) || 1)));
+    addToCart(current, Math.min(maxQty(current), Math.max(1, parseInt($("#mQty").value, 10) || 1)));
     closeModal();
   });
 
@@ -330,22 +337,25 @@
 
   // ---------- Carrito ----------
   const CART_KEY = "fortin_cart_v1";
+  const BUYER_KEY = "fortin_buyer_v1";
   let cart = [];
   try { cart = JSON.parse(localStorage.getItem(CART_KEY)) || []; } catch (e) { cart = []; }
   const saveCart = () => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) { /* ignorar */ } };
   const snapshot = (p) => ({
     id: String(p.id), name: p.name, brand: p.brand || null, image_url: p.image_url || null,
-    unit: effPrice(p), available: p.available !== false,
+    unit: effPrice(p), available: !isOut(p), max: maxQty(p),
   });
+  const cap = (x, q) => Math.max(1, Math.min(x.max || 99, q));
 
   function addToCart(p, qty) {
-    if (p.available === false) return;
+    if (isOut(p)) return;
     const item = cart.find((x) => x.id === String(p.id));
-    if (item) { item.qty = Math.min(999, item.qty + qty); Object.assign(item, snapshot(p)); }
-    else cart.push({ ...snapshot(p), qty });
+    if (item) { Object.assign(item, snapshot(p)); item.qty = cap(item, item.qty + qty); }
+    else { const x = snapshot(p); cart.push({ ...x, qty: cap(x, qty) }); }
     saveCart();
     renderCartCount(true);
-    toast(`✔ ${p.name} agregado al carrito`);
+    const it = cart.find((x) => x.id === String(p.id));
+    toast(it && it.qty >= it.max && hasPrice(p.stock) ? `Agregado. No hay más stock de "${p.name}" (máx. ${it.max}).` : `✔ ${p.name} agregado al carrito`);
   }
   function renderCartCount(bump) {
     const n = cart.reduce((a, x) => a + x.qty, 0);
@@ -354,16 +364,25 @@
     if (bump) { const b = $("#cartBtn"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
   }
 
-  const PAY = cfg.payments || ["Transferencia", "Efectivo"];
-  $("#payOpts").innerHTML = PAY.map((m, k) =>
-    `<label class="pay__opt"><input type="radio" name="pay" value="${esc(m)}" ${k === 0 ? "checked" : ""} /><span>${m === "Efectivo" ? "💵" : "🏦"} ${esc(m)}</span></label>`).join("");
+  let step = "cart"; // cart | checkout
+  function setStep(next) {
+    step = next;
+    const empty = !cart.length;
+    $("#cartBody").hidden = step === "checkout";
+    $("#checkoutForm").hidden = step !== "checkout" || empty;
+    $("#cartFoot").hidden = empty;
+    $("#toCheckout").hidden = step === "checkout";
+    $("#placeOrder").hidden = step !== "checkout";
+    $("#cartTitle").textContent = step === "checkout" ? "Finalizar compra" : "Tu carrito";
+    if (step === "checkout") { $("#checkoutError").textContent = ""; fillBuyer(); $(".cart__checkout").scrollTop = 0; }
+  }
 
   function renderCart() {
     const body = $("#cartBody");
     if (!cart.length) {
       body.innerHTML = `<div class="cart__empty"><div>🛒</div><p>Tu carrito está vacío.</p>
         <a href="#tienda" class="btn btn--primary" data-cclose>Ver productos</a></div>`;
-      $("#cartForm").hidden = true;
+      setStep("cart");
       return;
     }
     body.innerHTML = cart.map((x) => `
@@ -371,11 +390,11 @@
         <img src="${esc(x.image_url || "img/logo.svg")}" alt="" />
         <div class="ci__info">
           <b>${esc(x.name)}</b>
-          <span class="muted">${x.available ? (hasPrice(x.unit) ? `${price(x.unit)} c/u` : "Precio a consultar") : "Sin stock: lo vamos a quitar del pedido"}</span>
+          <span class="muted">${x.available ? (hasPrice(x.unit) ? `${price(x.unit)} c/u` : "Precio a consultar") : "Sin stock: quitalo para seguir"}</span>
           <div class="qty qty--sm">
             <button type="button" data-cq="-1" aria-label="Restar">−</button>
-            <input type="number" min="1" max="999" value="${x.qty}" data-cqi aria-label="Cantidad de ${esc(x.name)}" />
-            <button type="button" data-cq="1" aria-label="Sumar">+</button>
+            <input type="number" min="1" max="${x.max || 99}" value="${x.qty}" data-cqi aria-label="Cantidad de ${esc(x.name)}" />
+            <button type="button" data-cq="1" aria-label="Sumar" ${x.qty >= (x.max || 99) ? "disabled" : ""}>+</button>
           </div>
         </div>
         <div class="ci__right">
@@ -383,12 +402,12 @@
           <button type="button" class="ci__del" data-cdel aria-label="Quitar ${esc(x.name)}"><svg viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
         </div>
       </div>`).join("");
-    const valid = cart.filter((x) => x.available);
-    const total = valid.reduce((a, x) => a + (hasPrice(x.unit) ? x.unit * x.qty : 0), 0);
-    const ask = valid.some((x) => !hasPrice(x.unit));
+    const total = cart.reduce((a, x) => a + (x.available && hasPrice(x.unit) ? x.unit * x.qty : 0), 0);
+    const ask = cart.some((x) => x.available && !hasPrice(x.unit));
     $("#cartTotal").textContent = price(total) + (ask ? " + a consultar" : "");
     $("#cartAsk").hidden = !ask;
-    $("#cartForm").hidden = false;
+    $("#toCheckout").disabled = cart.some((x) => !x.available);
+    setStep(step);
   }
 
   // Actualiza precios / stock por si cambiaron desde que se agregó
@@ -398,7 +417,10 @@
       const fresh = await API.getProductsByIds(cart.map((x) => x.id));
       const byId = new Map(fresh.map((p) => [String(p.id), p]));
       const before = cart.length;
-      cart = cart.filter((x) => byId.has(x.id)).map((x) => ({ ...x, ...snapshot(byId.get(x.id)) }));
+      cart = cart.filter((x) => byId.has(x.id)).map((x) => {
+        const s = snapshot(byId.get(x.id));
+        return { ...x, ...s, qty: s.available ? cap(s, x.qty) : x.qty };
+      });
       if (cart.length < before) toast("Quitamos del carrito productos que ya no están en la tienda.");
       saveCart();
       renderCartCount();
@@ -408,6 +430,7 @@
 
   const cartModal = $("#cart");
   function openCart() {
+    step = "cart";
     renderCart();
     cartModal.hidden = false;
     document.body.classList.add("no-scroll");
@@ -426,44 +449,73 @@
     const item = cart.find((x) => x.id === row.dataset.id);
     if (!item) return;
     if (e.target.closest("[data-cdel]")) { cart = cart.filter((x) => x !== item); }
-    else if (e.target.closest("[data-cq]")) {
-      item.qty = Math.min(999, Math.max(1, item.qty + Number(e.target.closest("[data-cq]").dataset.cq)));
-    } else return;
+    else if (e.target.closest("[data-cq]")) item.qty = cap(item, item.qty + Number(e.target.closest("[data-cq]").dataset.cq));
+    else return;
     saveCart(); renderCartCount(); renderCart();
   });
   cartModal.addEventListener("change", (e) => {
     if (!e.target.matches("[data-cqi]")) return;
     const item = cart.find((x) => x.id === e.target.closest(".ci").dataset.id);
     if (!item) return;
-    item.qty = Math.min(999, Math.max(1, parseInt(e.target.value, 10) || 1));
+    item.qty = cap(item, parseInt(e.target.value, 10) || 1);
     saveCart(); renderCartCount(); renderCart();
   });
-  $("#cartClear").addEventListener("click", () => {
-    cart = []; saveCart(); renderCartCount(); renderCart();
-  });
+  $("#cartClear").addEventListener("click", () => { cart = []; saveCart(); renderCartCount(); renderCart(); });
+  $("#toCheckout").addEventListener("click", () => setStep("checkout"));
+  $("#backToCart").addEventListener("click", () => setStep("cart"));
 
-  $("#cartForm").addEventListener("submit", (e) => {
+  // ---------- Checkout ----------
+  const cf = $("#checkoutForm");
+  function fillBuyer() {
+    let b = {};
+    try { b = JSON.parse(localStorage.getItem(BUYER_KEY)) || {}; } catch (e) { /* ignorar */ }
+    ["name", "phone", "email", "address"].forEach((k) => { if (!cf[k].value && b[k]) cf[k].value = b[k]; });
+    syncCheckout();
+  }
+  function syncCheckout() {
+    const shipping = cf.querySelector("[name=delivery]:checked").value === "shipping";
+    $("#addressWrap").hidden = !shipping;
+    $("#inStoreHint").textContent = shipping ? "Pagás al recibir el pedido" : "Pagás al retirar en el local";
+  }
+  cf.addEventListener("change", (e) => { if (e.target.name === "delivery") syncCheckout(); });
+
+  cf.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const items = cart.filter((x) => x.available);
-    if (!items.length) { toast("No hay productos disponibles en el carrito."); return; }
-    const f = new FormData(e.target);
-    const total = items.reduce((a, x) => a + (hasPrice(x.unit) ? x.unit * x.qty : 0), 0);
-    const ask = items.some((x) => !hasPrice(x.unit));
-    const lines = items.map((x) =>
-      `• ${x.qty} x ${x.name}${x.brand && !x.name.toLowerCase().includes(x.brand.toLowerCase()) ? ` (${x.brand})` : ""} — ${hasPrice(x.unit) ? price(x.unit * x.qty) : "precio a consultar"}`);
-    const name = String(f.get("name") || "").trim();
-    const notes = String(f.get("notes") || "").trim();
-    const msg = [
-      "¡Hola El Fortín! Quiero hacer este pedido desde la web:",
-      "",
-      ...lines,
-      "",
-      `*Total: ${price(total)}${ask ? " + productos a consultar" : ""}*`,
-      `Forma de pago: ${f.get("pay") || PAY[0]}`,
-      ...(name ? [`Nombre: ${name}`] : []),
-      ...(notes ? [`Comentarios: ${notes}`] : []),
-    ].join("\n");
-    window.open(waLink(msg), "_blank", "noopener");
+    const err = $("#checkoutError");
+    err.textContent = "";
+    const f = new FormData(cf);
+    const customer = {
+      name: String(f.get("name") || "").trim(), phone: String(f.get("phone") || "").trim(),
+      email: String(f.get("email") || "").trim(), address: String(f.get("address") || "").trim(),
+    };
+    const delivery = f.get("delivery"), payment = f.get("payment");
+    const fail = (msg, field) => { err.textContent = msg; if (field) cf[field].focus(); };
+    if (customer.name.length < 2) return fail("Escribí tu nombre y apellido.", "name");
+    if (customer.phone.replace(/\D/g, "").length < 8) return fail("Escribí un WhatsApp o teléfono con código de área.", "phone");
+    if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return fail("El email no parece válido.", "email");
+    if (delivery === "shipping" && !customer.address) return fail("Escribí la dirección para el envío.", "address");
+    if (cart.some((x) => !x.available)) { setStep("cart"); return; }
+
+    const btn = $("#placeOrder");
+    btn.disabled = true;
+    btn.textContent = "Enviando pedido...";
+    try {
+      const res = await API.createOrder({
+        items: cart.map((x) => ({ product_id: x.id, quantity: x.qty })),
+        customer, delivery, payment, notes: f.get("notes"),
+      });
+      try {
+        localStorage.setItem(BUYER_KEY, JSON.stringify(customer));
+        localStorage.setItem("fortin_last_order", JSON.stringify({ token: res.token, number: res.number }));
+      } catch (e2) { /* ignorar */ }
+      cart = []; saveCart(); renderCartCount();
+      location.href = `pedido.html?t=${encodeURIComponent(res.token)}`;
+    } catch (e3) {
+      fail(e3.message || "No pudimos registrar el pedido. Probá de nuevo.");
+      if (/stock|ya no está/i.test(e3.message || "")) refreshCart();
+      btn.disabled = false;
+      btn.textContent = "Confirmar pedido";
+    }
   });
 
   document.addEventListener("keydown", (e) => {

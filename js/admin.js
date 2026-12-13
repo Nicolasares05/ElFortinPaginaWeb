@@ -34,6 +34,7 @@
     $("#appView").hidden = false;
     $("#userEmail").textContent = session.user?.email || "";
     await refresh();
+    startOrderWatch();
   }
 
   $("#loginForm").addEventListener("submit", async (e) => {
@@ -136,7 +137,8 @@
             ${p.brand ? `<span class="pillx pillx--dark">${esc(p.brand)}</span>` : ""}
             ${p.promo ? `<span class="pillx pillx--orange">Promo</span>` : ""}
             ${p.featured ? `<span class="pillx pillx--orange">Destacado</span>` : ""}
-            ${p.available === false ? `<span class="pillx pillx--dark">Sin stock</span>` : ""}
+            ${p.available === false ? `<span class="pillx pillx--dark">Sin stock</span>`
+              : p.stock !== null && p.stock !== undefined && p.stock !== "" ? `<span class="pillx ${Number(p.stock) <= 0 ? "pillx--red" : Number(p.stock) <= 3 ? "pillx--orange" : "pillx--green"}">Stock: ${fmtN(p.stock)}</span>` : ""}
           </div>
         </div>
         <span class="row__price">${priceCell(p)}</span>
@@ -212,6 +214,8 @@
     form.brand.value = p?.brand || "";
     form.category.value = p?.category || "";
     form.price.value = p?.price ?? "";
+    form.stock.value = p?.stock ?? "";
+    form.barcode.value = p?.barcode || "";
     form.description.value = p?.description || "";
     form.featured.checked = !!p?.featured;
     form.available.checked = p ? p.available !== false : true;
@@ -273,6 +277,11 @@
       return;
     }
     const priceRaw = form.price.value.trim();
+    const stockRaw = form.stock.value.trim();
+    if (stockRaw !== "" && !(Number.isInteger(Number(stockRaw)) && Number(stockRaw) >= 0)) {
+      $("#formError").textContent = "El stock tiene que ser un número entero (0 o más), o dejalo vacío.";
+      form.stock.focus(); return;
+    }
     if (priceRaw !== "" && (isNaN(Number(priceRaw)) || Number(priceRaw) < 0)) {
       $("#formError").textContent = "El precio tiene que ser un número positivo."; form.price.focus(); return;
     }
@@ -303,6 +312,8 @@
         brand: form.brand.value.trim() || null,
         category: form.category.value.trim() || null,
         price: priceRaw === "" ? null : Math.round(Number(priceRaw)),
+        stock: stockRaw === "" ? null : Number(stockRaw),
+        barcode: form.barcode.value.trim() || null,
         description: form.description.value.trim() || null,
         featured: form.featured.checked,
         available: form.available.checked,
@@ -315,7 +326,9 @@
       toast(editing ? "Producto actualizado ✔" : "Producto publicado ✔");
       await refresh();
     } catch (err) {
-      $("#formError").textContent = "No se pudo guardar: " + errMsg(err);
+      $("#formError").textContent = /barcode/i.test(errMsg(err))
+        ? "Ese código de barras ya lo tiene otro producto."
+        : "No se pudo guardar: " + errMsg(err);
     } finally {
       btn.disabled = false;
       btn.textContent = "Guardar";
@@ -526,6 +539,8 @@
         "Precio promo": num(p.promo_price),
         "Destacado": yes(p.featured),
         "Disponible": yes(p.available !== false),
+        "Stock": num(p.stock),
+        "Código de barras": p.barcode || "",
         "Descripción": p.description || "",
         "Foto": img(p.image_url),
         "Creado": p.created_at ? new Date(p.created_at).toLocaleString("es-AR") : "",
@@ -537,7 +552,7 @@
       const X = window.XLSX;
       const wb = X.utils.book_new();
       const ws = X.utils.json_to_sheet(rows.length ? rows : [{ "Sección": "", "Categoría": "", "Marca": "", "Nombre": "(sin productos)" }]);
-      ws["!cols"] = [12, 18, 16, 40, 10, 9, 12, 10, 10, 50, 40, 18, 38].map((w) => ({ wch: w }));
+      ws["!cols"] = [12, 18, 16, 40, 10, 9, 12, 10, 10, 8, 16, 50, 40, 18, 38].map((w) => ({ wch: w }));
       ws["!autofilter"] = { ref: ws["!ref"] };
       X.utils.book_append_sheet(wb, ws, "Productos");
       const wb2 = X.utils.json_to_sheet(brandRows.length ? brandRows : [{ "Sección": "", "Categoría": "", "Marca": "(sin marcas)" }]);
@@ -657,6 +672,193 @@
 
   $("#bulkBtn").addEventListener("click", openBulk);
   bulk.addEventListener("click", (e) => { if (e.target.closest("[data-bclose]")) closeBulk(); });
+
+
+  // ---------- Código de barras: el lector "escribe" el código y aprieta Enter ----------
+  form.barcode.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); form.description.focus(); }
+  });
+
+  // ---------- Pestañas ----------
+  function showTab(tab) {
+    document.querySelectorAll(".a-tab").forEach((t) => {
+      const on = t.dataset.tab === tab;
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-selected", String(on));
+    });
+    $("#tabProducts").hidden = tab !== "products";
+    $("#tabOrders").hidden = tab !== "orders";
+    if (tab === "orders") loadOrders(true);
+  }
+  document.querySelectorAll(".a-tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+  // ---------- Pedidos ----------
+  const O_PAGE = 30;
+  const ostate = { items: [], total: 0, seq: 0 };
+  const STATUS_LABEL = { new: "Nuevo", confirmed: "Confirmado", ready: "Listo", delivered: "Entregado", cancelled: "Cancelado" };
+  const ago = (iso) => {
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return "recién";
+    if (m < 60) return `hace ${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `hace ${h} h`;
+    return new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  };
+  const waBuyer = (o) => {
+    let d = String(o.customer_phone || "").replace(/\D/g, "");
+    if (d.startsWith("0")) d = d.slice(1);
+    if (d.length === 10) d = "549" + d;          // 11 2345 6789 → 5491123456789
+    else if (d.startsWith("54") && !d.startsWith("549")) d = "549" + d.slice(2);
+    return `https://wa.me/${d}?text=${encodeURIComponent(`Hola ${o.customer_name.split(" ")[0]}! Te escribo de El Fortín por tu pedido #${o.number}.`)}`;
+  };
+
+  function orderHtml(o) {
+    const items = o.order_items || o.items || [];
+    const pickup = o.delivery_method === "pickup";
+    const ageH = (Date.now() - new Date(o.created_at)) / 3600e3;
+    const late = o.status === "new" ? (ageH >= 24 ? "is-late2" : ageH >= 2 ? "is-late1" : "") : "";
+    const pay = o.payment_method === "transfer" ? "🏦 Transferencia" : pickup ? "💵💳 Efectivo o tarjeta al retirar" : "💵💳 Efectivo o tarjeta al recibir";
+    const btn = (action, label, cls = "btn--outline") => `<button class="btn btn--sm ${cls}" data-oact="${action}">${label}</button>`;
+    let actions = "";
+    if (o.status === "new") actions = btn("confirm", "✔ Confirmar venta", "btn--primary") + btn("cancel", "Cancelar");
+    else if (o.status === "confirmed") actions = btn(o.paid ? "unpaid" : "paid", o.paid ? "Marcar no pagado" : "💰 Marcar pagado")
+      + btn("ready", pickup ? "📦 Listo para retirar" : "📦 Listo para enviar", "btn--primary") + btn("delivered", "Entregado") + btn("cancel", "Cancelar");
+    else if (o.status === "ready") actions = btn(o.paid ? "unpaid" : "paid", o.paid ? "Marcar no pagado" : "💰 Marcar pagado")
+      + btn("delivered", "✔ Entregado", "btn--primary") + btn("cancel", "Cancelar");
+    else if (o.status === "delivered" && !o.paid) actions = btn("paid", "💰 Marcar pagado");
+    return `
+      <article class="o-card ${late} is-${o.status}" data-oid="${esc(o.id)}">
+        <header class="o-card__head">
+          <div><b class="o-num">#${o.number}</b> <span class="muted">${ago(o.created_at)}</span>
+            ${late ? `<span class="pillx pillx--red">${late === "is-late2" ? "Más de 24 h sin confirmar" : "Más de 2 h sin confirmar"}</span>` : ""}</div>
+          <div class="o-chips">
+            <span class="o-status o-status--${o.status}">${STATUS_LABEL[o.status] || o.status}</span>
+            <span class="pillx ${o.paid ? "pillx--green" : "pillx--dark"}">${o.paid ? "Pagado" : "Sin pagar"}</span>
+          </div>
+        </header>
+        <div class="o-card__body">
+          <div class="o-buyer">
+            <b>${esc(o.customer_name)}</b>
+            <a href="${esc(waBuyer(o))}" target="_blank" rel="noopener" class="o-wa">💬 ${esc(o.customer_phone)}</a>
+            ${o.customer_email ? `<a href="mailto:${esc(o.customer_email)}" class="muted">${esc(o.customer_email)}</a>` : ""}
+            <span>${pickup ? "🏪 Retira en el local" : `🛵 Envío a coordinar: <b>${esc(o.address || "")}</b>`}</span>
+            <span>${pay}</span>
+            ${o.notes ? `<span class="o-notes">📝 ${esc(o.notes)}</span>` : ""}
+          </div>
+          <ul class="o-items">
+            ${items.map((i) => `<li><span>${i.quantity} × ${esc(i.name)}</span><b>${i.subtotal === null || i.subtotal === undefined ? "A consultar" : price(i.subtotal)}</b></li>`).join("")}
+            <li class="o-total"><span>Total</span><b>${price(o.total)}${o.has_unpriced ? " + a consultar" : ""}</b></li>
+          </ul>
+        </div>
+        ${actions ? `<footer class="o-card__actions">${actions}</footer>` : ""}
+      </article>`;
+  }
+
+  async function loadOrders(reset) {
+    const seq = ++ostate.seq;
+    const offset = reset ? 0 : ostate.items.length;
+    let res;
+    try {
+      res = await API.listOrders({ filter: $("#oFilter").value, q: $("#oq").value, limit: O_PAGE, offset });
+    } catch (e) {
+      toast("No se pudieron cargar los pedidos: " + errMsg(e), "err");
+      return;
+    }
+    if (seq !== ostate.seq) return;
+    ostate.items = reset ? res.items : ostate.items.concat(res.items);
+    ostate.total = res.total;
+    const html = res.items.map(orderHtml).join("");
+    if (reset) $("#oList").innerHTML = html; else $("#oList").insertAdjacentHTML("beforeend", html);
+    $("#oEmpty").hidden = res.total > 0;
+    $("#oMoreWrap").hidden = ostate.items.length >= res.total;
+    $("#oCount").textContent = res.total ? `Mostrando ${fmtN(ostate.items.length)} de ${fmtN(res.total)} pedidos` : "";
+  }
+
+  let oqTimer;
+  $("#oq").addEventListener("input", () => { clearTimeout(oqTimer); oqTimer = setTimeout(() => loadOrders(true), 300); });
+  $("#oFilter").addEventListener("change", () => loadOrders(true));
+  $("#oMore").addEventListener("click", () => loadOrders(false));
+  document.querySelectorAll("[data-ofilter]").forEach((b) => b.addEventListener("click", () => {
+    $("#oFilter").value = b.dataset.ofilter; loadOrders(true);
+  }));
+
+  $("#oList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-oact]");
+    if (!b) return;
+    const o = ostate.items.find((x) => String(x.id) === b.closest(".o-card").dataset.oid);
+    if (!o) return;
+    const action = b.dataset.oact;
+    const after = async (msg) => { toast(msg); await Promise.all([loadOrders(true), refreshCounts(), loadStats()]); };
+    if (action === "confirm") {
+      const n = (o.order_items || []).reduce((a, i) => a + i.quantity, 0);
+      askConfirm({
+        title: `¿Confirmar la venta del pedido #${o.number}?`,
+        text: `Se descuenta del stock lo que pidió ${o.customer_name} (${n} ${n === 1 ? "unidad" : "unidades"}). Los productos sin stock cargado no se tocan.`,
+        ok: "Sí, confirmar venta", danger: false,
+        run: async () => { await API.confirmOrder(o.id); await after(`Pedido #${o.number} confirmado: stock actualizado ✔`); },
+      });
+    } else if (action === "cancel") {
+      askConfirm({
+        title: `¿Cancelar el pedido #${o.number}?`,
+        text: o.stock_applied ? "La venta ya estaba confirmada: el stock vuelve a sumarse." : "No se toca el stock porque la venta no estaba confirmada.",
+        ok: "Cancelar pedido",
+        run: async () => { await API.updateOrder(o.id, "cancel"); await after(`Pedido #${o.number} cancelado`); },
+      });
+    } else {
+      const msgs = { paid: "marcado como pagado", unpaid: "marcado como no pagado", ready: "listo", delivered: "entregado" };
+      b.disabled = true;
+      API.updateOrder(o.id, action)
+        .then(() => after(`Pedido #${o.number} ${msgs[action]} ✔`))
+        .catch((err) => { toast(errMsg(err), "err"); b.disabled = false; });
+    }
+  });
+
+  // ---------- Avisos: contador, sonido y notificación cuando entra un pedido ----------
+  let lastLatest = null, watchTimer = null;
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.18].forEach((t, k) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = k ? 1046 : 784; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.25);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+      });
+    } catch (e) { /* sin sonido */ }
+  }
+  async function refreshCounts() {
+    let c;
+    try { c = await API.orderCounts(); } catch (e) { return; }
+    $("#oNew").textContent = fmtN(c.new);
+    $("#oActive").textContent = fmtN(c.to_deliver);
+    $("#oUnpaid").textContent = fmtN(c.unpaid_transfer);
+    $("#ordersBadge").textContent = c.new > 99 ? "99+" : c.new;
+    $("#ordersBadge").hidden = !c.new;
+    $("#ordersBadge").classList.toggle("is-late", c.overdue > 0);
+    document.title = c.new ? `(${c.new}) Panel · El Fortín` : "Panel · El Fortín";
+    if (lastLatest && c.latest && c.latest > lastLatest) {
+      beep();
+      toast("🛒 ¡Entró un pedido nuevo!");
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification("El Fortín: nuevo pedido", { body: "Entró un pedido en la tienda. Abrí el panel para confirmarlo.", icon: "img/icon-192.png" }); } catch (e) { /* ignorar */ }
+      }
+      if (!$("#tabOrders").hidden) loadOrders(true);
+    }
+    if (c.latest) lastLatest = c.latest;
+  }
+  function startOrderWatch() {
+    if ("Notification" in window && Notification.permission === "default") $("#notifBtn").hidden = false;
+    refreshCounts();
+    clearInterval(watchTimer);
+    watchTimer = setInterval(refreshCounts, 45000);
+  }
+  $("#notifBtn").addEventListener("click", async () => {
+    try { await Notification.requestPermission(); } catch (e) { /* ignorar */ }
+    $("#notifBtn").hidden = Notification.permission !== "default";
+    if (Notification.permission === "granted") toast("Listo: vas a recibir un aviso cuando entre un pedido (con el panel abierto).");
+  });
 
   boot();
 })();

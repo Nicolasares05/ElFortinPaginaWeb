@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "dist");
-const COPY = ["index.html", "admin.html", "robots.txt", "sitemap.xml", "site.webmanifest", "css", "js", "img"];
+const COPY = ["index.html", "admin.html", "pedido.html", "robots.txt", "sitemap.xml", "site.webmanifest", "css", "js", "img"];
 const TEXT = /\.(html|txt|xml|webmanifest)$/;
 
 // Dominio: el de producción que informa Vercel (el propio, si está conectado)
@@ -34,7 +34,7 @@ const ld = {
   "@context": "https://schema.org",
   "@type": "Store",
   name: b.name || "El Fortín",
-  description: `Centro de copiado, librería y regalería con más de ${b.years || 20} años de experiencia. Comprá productos de librería y regalería desde tu casa y hacé tu pedido por WhatsApp.`,
+  description: `Centro de copiado, librería y regalería con más de ${b.years || 20} años de experiencia. Comprá librería y regalería online y retirá en el local o coordiná el envío.`,
   url: SITE + "/",
   logo: SITE + "/img/icon-512.png",
   image: SITE + "/img/og-image.jpg",

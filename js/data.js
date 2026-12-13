@@ -16,7 +16,7 @@
 
   // ---------- Utilidades ----------
   const FIELDS = ["section", "name", "description", "price", "brand", "category",
-    "promo", "promo_price", "image_url", "featured", "available"];
+    "promo", "promo_price", "image_url", "featured", "available", "stock", "barcode"];
   const clean = (p) => {
     const o = {};
     FIELDS.forEach((k) => { if (k in p) o[k] = p[k]; });
@@ -61,7 +61,7 @@
     purple: ["#6D28D9", "#4C1D95"], gold: ["#CA8A04", "#C2410C"] };
   const RAW = [
     // [sección, categoría, marca, nombre, precio, ícono, color, extras]
-    ["libreria", "Biromes", "BIC", "Birome BIC Cristal azul", 500, "pen", "blue", { featured: true }],
+    ["libreria", "Biromes", "BIC", "Birome BIC Cristal azul", 500, "pen", "blue", { featured: true, stock: 40, barcode: "7790001000017" }],
     ["libreria", "Biromes", "BIC", "Birome BIC Cristal negra", 500, "pen", "slate"],
     ["libreria", "Biromes", "BIC", "Birome BIC Cristal x 4 colores", 1900, "pen", "orange", { promo: true, promo_price: 1600 }],
     ["libreria", "Biromes", "Filgo", "Birome Filgo Stick 026 azul", 350, "pen", "blue"],
@@ -70,7 +70,7 @@
     ["libreria", "Lápices", "Faber-Castell", "Lápices de colores x 12 largos", 4800, "pen", "gold", { featured: true }],
     ["libreria", "Lápices", "Staedtler", "Lápiz Noris HB", 520, "pen", "gold"],
     ["libreria", "Lápices", "Filgo", "Lápices de colores x 24", 6900, "pen", "purple"],
-    ["libreria", "Cuadernos", "Rivadavia", "Cuaderno ABC tapa dura 50 hojas", 5200, "book", "blue", { featured: true }],
+    ["libreria", "Cuadernos", "Rivadavia", "Cuaderno ABC tapa dura 50 hojas", 5200, "book", "blue", { featured: true, stock: 3 }],
     ["libreria", "Cuadernos", "Rivadavia", "Cuaderno universitario rayado 80 hojas", 6400, "book", "teal"],
     ["libreria", "Cuadernos", "Gloria", "Cuaderno Gloria tapa flexible 48 hojas", 2300, "book", "orange", { promo: true, promo_price: 1900 }],
     ["libreria", "Cuadernos", "Éxito", "Cuaderno Éxito universitario E7", 5900, "book", "purple"],
@@ -105,10 +105,101 @@
     ...extra,
   }));
 
-  const DEMO_KEY = "fortin_demo_products_v4";
+  const DEMO_KEY = "fortin_demo_products_v5";
   const DEMO_SESSION = "fortin_demo_session";
   const DEMO_BATCHES = "fortin_demo_batches_v2";
   const DEMO_BRANDS = "fortin_demo_brands_v1";
+  const DEMO_ORDERS = "fortin_demo_orders_v1";
+  function ordersLoad() {
+    try { return JSON.parse(localStorage.getItem(DEMO_ORDERS)) || []; } catch (e) { return []; }
+  }
+  function ordersSave(list) {
+    try { localStorage.setItem(DEMO_ORDERS, JSON.stringify(list)); }
+    catch (e) { throw new Error("No se pudo guardar en modo demo."); }
+  }
+  function demoCreateOrder({ items, customer = {}, delivery, payment, notes }) {
+    const name = String(customer.name || "").trim(), phone = String(customer.phone || "").trim();
+    const email = String(customer.email || "").trim(), address = String(customer.address || "").trim();
+    if (!Array.isArray(items) || !items.length) throw new Error("El carrito está vacío.");
+    if (name.length < 2) throw new Error("Falta tu nombre.");
+    if (phone.replace(/\D/g, "").length < 8) throw new Error("Falta un teléfono válido (con código de área).");
+    if (!["pickup", "shipping"].includes(delivery)) throw new Error("Elegí cómo recibir el pedido.");
+    if (!["transfer", "in_store"].includes(payment)) throw new Error("Elegí la forma de pago.");
+    if (delivery === "shipping" && !address) throw new Error("Falta la dirección para el envío.");
+    const products = demoLoad();
+    const qty = new Map();
+    items.forEach((i) => qty.set(i.product_id, (qty.get(i.product_id) || 0) + Number(i.quantity)));
+    let total = 0, unpriced = false;
+    const lines = [...qty.entries()].map(([pid, q]) => {
+      if (!(q >= 1 && q <= 99)) throw new Error("La cantidad de cada producto tiene que ser entre 1 y 99.");
+      const p = products.find((x) => x.id === pid);
+      if (!p) throw new Error("Un producto del carrito ya no está en la tienda. Actualizá el carrito.");
+      if (p.available === false || (hasPrice(p.stock) && Number(p.stock) < q)) {
+        throw new Error(`No hay stock suficiente de "${p.name}"${p.available !== false && Number(p.stock) > 0 ? ` (quedan ${p.stock})` : ""}.`);
+      }
+      const unit = effPrice(p);
+      if (unit === null) unpriced = true;
+      total += unit === null ? 0 : unit * q;
+      return { product_id: p.id, name: p.name, brand: p.brand || null, unit_price: unit, quantity: q, subtotal: unit === null ? null : unit * q };
+    });
+    const list = ordersLoad();
+    const order = {
+      id: uid(), number: 1001 + list.length, public_token: uid(), status: "new", paid: false,
+      customer_name: name, customer_phone: phone, customer_email: email || null,
+      delivery_method: delivery, address: delivery === "shipping" ? address : null, payment_method: payment,
+      notes: String(notes || "").trim() || null, total, has_unpriced: unpriced, stock_applied: false,
+      created_at: new Date().toISOString(), order_items: lines, items: lines,
+    };
+    list.push(order);
+    ordersSave(list);
+    return { number: order.number, token: order.public_token, total, has_unpriced: unpriced, payment_method: payment, delivery_method: delivery };
+  }
+  function demoConfirmOrder(id) {
+    const list = ordersLoad(), o = list.find((x) => x.id === id);
+    if (!o) throw new Error("Pedido no encontrado.");
+    if (o.status !== "new") throw new Error("Este pedido ya fue confirmado o cancelado.");
+    const products = demoLoad();
+    const missing = o.order_items.map((i) => ({ i, p: products.find((x) => x.id === i.product_id) }))
+      .filter(({ i, p }) => p && hasPrice(p.stock) && Number(p.stock) < i.quantity)
+      .map(({ i, p }) => `${p.name} (pedido: ${i.quantity}, stock: ${p.stock})`);
+    if (missing.length) throw new Error(`No alcanza el stock de: ${missing.join("; ")}. Corregí el stock o hablá con el comprador antes de confirmar.`);
+    let n = 0;
+    o.order_items.forEach((i) => {
+      const p = products.find((x) => x.id === i.product_id);
+      if (p && hasPrice(p.stock)) { p.stock = Number(p.stock) - i.quantity; n++; }
+    });
+    demoSave(products);
+    Object.assign(o, { status: "confirmed", confirmed_at: new Date().toISOString(), stock_applied: true });
+    ordersSave(list);
+    return { number: o.number, status: "confirmed", stock_updated: n };
+  }
+  function demoUpdateOrder(id, action) {
+    const list = ordersLoad(), o = list.find((x) => x.id === id);
+    if (!o) throw new Error("Pedido no encontrado.");
+    const now = new Date().toISOString();
+    if (action === "paid") Object.assign(o, { paid: true, paid_at: now });
+    else if (action === "unpaid") Object.assign(o, { paid: false, paid_at: null });
+    else if (action === "ready") {
+      if (o.status !== "confirmed") throw new Error("Primero confirmá la venta.");
+      Object.assign(o, { status: "ready", ready_at: now });
+    } else if (action === "delivered") {
+      if (!["confirmed", "ready"].includes(o.status)) throw new Error("Primero confirmá la venta.");
+      Object.assign(o, { status: "delivered", delivered_at: now });
+    } else if (action === "cancel") {
+      if (o.status === "cancelled") throw new Error("El pedido ya está cancelado.");
+      if (o.stock_applied) {
+        const products = demoLoad();
+        o.order_items.forEach((i) => {
+          const p = products.find((x) => x.id === i.product_id);
+          if (p && hasPrice(p.stock)) p.stock = Number(p.stock) + i.quantity;
+        });
+        demoSave(products);
+      }
+      Object.assign(o, { status: "cancelled", cancelled_at: now, stock_applied: false });
+    } else throw new Error("Acción inválida.");
+    ordersSave(list);
+    return o;
+  }
   function brandsLoad() {
     try {
       const raw = localStorage.getItem(DEMO_BRANDS);
@@ -210,7 +301,7 @@
           (!brand || same(p.brand, brand)) &&
           (promo === null || !!p.promo === promo) &&
           (featured === null || !!p.featured === featured) &&
-          (!nq || norm(`${p.name} ${p.brand || ""} ${p.category || ""}`).includes(nq)));
+          (!nq || p.barcode === String(q).trim() || norm(`${p.name} ${p.brand || ""} ${p.category || ""}`).includes(nq)));
         const byNew = (a, b) => new Date(b.created_at) - new Date(a.created_at);
         const cmpNull = (x, y, dir) => (x === null && y === null ? 0 : x === null ? 1 : y === null ? -1 : dir * (x - y));
         list.sort((a, b) => {
@@ -247,7 +338,7 @@
       if (!ids.length) return [];
       if (isDemo) return demoLoad().filter((p) => ids.includes(p.id));
       const { data, error } = await sb.from("products")
-        .select("id,section,name,brand,category,price,promo,promo_price,image_url,available").in("id", ids);
+        .select("id,section,name,brand,category,price,promo,promo_price,image_url,available,stock").in("id", ids);
       if (error) throw error;
       return data;
     },
@@ -271,6 +362,7 @@
     async createProduct(p) {
       if (isDemo) {
         const list = demoLoad();
+        if (p.barcode && list.some((x) => x.barcode === p.barcode)) throw new Error("barcode duplicado");
         const item = { ...clean(p), id: uid(), created_at: new Date().toISOString() };
         list.push(item);
         demoSave(list);
@@ -286,6 +378,7 @@
         const list = demoLoad();
         const i = list.findIndex((x) => x.id === id);
         if (i < 0) throw new Error("Producto no encontrado");
+        if (p.barcode && list.some((x) => x.id !== id && x.barcode === p.barcode)) throw new Error("barcode duplicado");
         list[i] = { ...list[i], ...clean(p) };
         demoSave(list);
         return list[i];
@@ -330,7 +423,7 @@
     /** Todos los productos (para la copia en Excel). Trae de a 1000. */
     async exportProducts(onProgress) {
       if (isDemo) return demoLoad();
-      const cols = "id,section,category,brand,name,description,price,promo,promo_price,featured,available,image_url,created_at";
+      const cols = "id,section,category,brand,name,description,price,promo,promo_price,featured,available,stock,barcode,image_url,created_at";
       const all = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await sb.from("products").select(cols)
@@ -341,6 +434,84 @@
         if (data.length < 1000) break;
       }
       return all;
+    },
+
+    // --- Pedidos ---
+    /** Crea un pedido desde el carrito. items: [{ product_id, quantity }] */
+    async createOrder({ items, customer, delivery, payment, notes }) {
+      if (isDemo) return demoCreateOrder({ items, customer, delivery, payment, notes });
+      const { data, error } = await sb.rpc("create_order", {
+        p_items: items, p_customer: customer, p_delivery: delivery, p_payment: payment, p_notes: notes || null,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+
+    /** Estado de un pedido para el comprador (solo con su código secreto). */
+    async getOrder(token) {
+      if (isDemo) {
+        const o = ordersLoad().find((x) => x.public_token === token);
+        if (!o) return null;
+        const { customer_phone, customer_email, address, notes, id, public_token, stock_applied, ...pub } = o;
+        return pub;
+      }
+      const { data, error } = await sb.rpc("get_order", { p_token: token });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+
+    /** Panel: lista de pedidos. filter: new | active | delivered | cancelled | all */
+    async listOrders({ filter = "new", q = "", limit = 30, offset = 0 } = {}) {
+      const STATUS = { new: ["new"], active: ["confirmed", "ready"], delivered: ["delivered"], cancelled: ["cancelled"] };
+      const query = String(q || "").trim();
+      if (isDemo) {
+        let list = ordersLoad().filter((o) => !STATUS[filter] || STATUS[filter].includes(o.status));
+        if (query) list = list.filter((o) => (/^\d+$/.test(query) ? String(o.number) === query : norm(o.customer_name).includes(norm(query))));
+        list.sort((a, b) => (filter === "new" ? new Date(a.created_at) - new Date(b.created_at) : new Date(b.created_at) - new Date(a.created_at)));
+        return { total: list.length, items: list.slice(offset, offset + limit) };
+      }
+      let req = sb.from("orders").select("*, order_items(*)", { count: "exact" });
+      if (STATUS[filter]) req = req.in("status", STATUS[filter]);
+      if (query) {
+        if (/^\d+$/.test(query)) req = req.eq("number", Number(query));
+        else req = req.ilike("customer_name", "%" + query.replace(/[\\%_]/g, (c) => "\\" + c) + "%");
+      }
+      req = req.order("created_at", { ascending: filter === "new" }).range(offset, offset + limit - 1);
+      const { data, error, count } = await req;
+      if (error) throw error;
+      return { total: count || 0, items: data };
+    },
+
+    async confirmOrder(id) {
+      if (isDemo) return demoConfirmOrder(id);
+      const { data, error } = await sb.rpc("admin_confirm_order", { p_id: id });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+
+    /** action: paid | unpaid | ready | delivered | cancel */
+    async updateOrder(id, action) {
+      if (isDemo) return demoUpdateOrder(id, action);
+      const { data, error } = await sb.rpc("admin_update_order", { p_id: id, p_action: action });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+
+    async orderCounts() {
+      if (isDemo) {
+        const l = ordersLoad();
+        const twoH = Date.now() - 2 * 3600e3;
+        return {
+          new: l.filter((o) => o.status === "new").length,
+          overdue: l.filter((o) => o.status === "new" && new Date(o.created_at) < twoH).length,
+          to_deliver: l.filter((o) => ["confirmed", "ready"].includes(o.status)).length,
+          unpaid_transfer: l.filter((o) => ["confirmed", "ready"].includes(o.status) && o.payment_method === "transfer" && !o.paid).length,
+          latest: l.reduce((m, o) => (!m || o.created_at > m ? o.created_at : m), null),
+        };
+      }
+      const { data, error } = await sb.rpc("admin_order_counts");
+      if (error) throw error;
+      return data;
     },
 
     // --- Marcas (lista de marcas por sección y categoría) ---
@@ -496,7 +667,7 @@
     },
 
     async resetDemo() {
-      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
+      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS, DEMO_ORDERS].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
     },
   };
 

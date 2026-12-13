@@ -2,5 +2,6 @@
 User-agent: *
 Allow: /
 Disallow: /admin.html
+Disallow: /pedido.html
 
 Sitemap: __SITE_URL__/sitemap.xml

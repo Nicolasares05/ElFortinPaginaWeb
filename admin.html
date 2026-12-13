@@ -60,6 +60,12 @@
     </header>
 
     <main class="container a-main">
+      <nav class="a-tabs" role="tablist" aria-label="Secciones del panel">
+        <button class="a-tab is-active" role="tab" aria-selected="true" data-tab="products">📦 Productos</button>
+        <button class="a-tab" role="tab" aria-selected="false" data-tab="orders">🧾 Pedidos <span class="a-badge" id="ordersBadge" hidden>0</span></button>
+      </nav>
+
+      <section id="tabProducts">
       <div class="a-title">
         <div>
           <h1>Productos</h1>
@@ -103,6 +109,40 @@
         <p>No hay productos para mostrar.</p>
       </div>
       <div class="more" id="aMoreWrap" hidden><button class="btn btn--outline" id="aMore">Cargar más</button></div>
+      </section>
+
+      <!-- Pedidos -->
+      <section id="tabOrders" hidden>
+        <div class="a-title">
+          <div>
+            <h1>Pedidos</h1>
+            <p class="muted">Confirmá la venta para descontar el stock. Después marcá pagado, listo y entregado.</p>
+          </div>
+          <button class="btn btn--outline" id="notifBtn" hidden>🔔 Activar avisos en esta compu</button>
+        </div>
+        <div class="o-stats">
+          <button class="o-stat" data-ofilter="new"><span>Nuevos para confirmar</span><b id="oNew">0</b></button>
+          <button class="o-stat" data-ofilter="active"><span>Para preparar / entregar</span><b id="oActive">0</b></button>
+          <button class="o-stat" data-ofilter="active"><span>Transferencias sin cobrar</span><b id="oUnpaid">0</b></button>
+        </div>
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"/></svg>
+            <input type="search" id="oq" placeholder="Buscar por número de pedido o nombre..." />
+          </label>
+          <select id="oFilter" aria-label="Filtrar pedidos">
+            <option value="new">Nuevos (para confirmar)</option>
+            <option value="active">Para preparar / entregar</option>
+            <option value="delivered">Entregados</option>
+            <option value="cancelled">Cancelados</option>
+            <option value="all">Todos</option>
+          </select>
+        </div>
+        <p class="muted a-count" id="oCount"></p>
+        <div class="o-list" id="oList"></div>
+        <div class="empty" id="oEmpty" hidden><p>No hay pedidos en esta lista.</p></div>
+        <div class="more" id="oMoreWrap" hidden><button class="btn btn--outline" id="oMore">Cargar más</button></div>
+      </section>
     </main>
   </div>
 
@@ -143,6 +183,10 @@
           <button type="button" class="link link--danger" id="removeImg">Quitar foto</button>
         </div>
 
+        <div class="form__row">
+          <label>Stock (cantidad)<input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="Vacío = no se controla" /></label>
+          <label>Código de barras<input name="barcode" maxlength="64" inputmode="numeric" placeholder="Escaneá o escribí el código" autocomplete="off" /></label>
+        </div>
         <datalist id="cats"></datalist>
         <datalist id="brands"></datalist>
         <label>Descripción<textarea name="description" rows="5" maxlength="2000" placeholder="Detalles, medidas, condiciones..."></textarea></label>

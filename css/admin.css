@@ -178,3 +178,54 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
 .pw-toggle[aria-pressed="true"] .pw-eye-off { display: block; }
 
 .spinner--dark { border-color: rgba(31,60,143,.25); border-top-color: var(--blue-700); }
+
+/* Pestañas del panel */
+.a-tabs { display: flex; gap: .5rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.a-tab { position: relative; border: 0; background: none; font: 700 1rem var(--font); color: var(--muted); padding: .8rem 1.1rem; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: .5rem; }
+.a-tab:hover { color: var(--blue-700); }
+.a-tab.is-active { color: var(--blue-700); border-bottom-color: var(--blue-700); }
+.a-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--orange-500); color: #fff; font-size: .75rem; display: grid; place-items: center; }
+.a-badge.is-late { background: var(--danger); animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { transform: scale(1.12); } }
+.pillx--red { background: #FEE2E2; color: #B91C1C; }
+.pillx--green { background: #DCFCE7; color: #15803D; }
+
+/* Pedidos */
+.o-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.2rem; }
+.o-stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.2rem; display: flex; flex-direction: column; text-align: left; cursor: pointer; font-family: var(--font); transition: border-color .2s; }
+.o-stat:hover { border-color: var(--blue-600); }
+.o-stat span { font-size: .8rem; color: var(--muted); font-weight: 600; }
+.o-stat b { font-size: 1.7rem; color: var(--ink); font-weight: 800; }
+.o-stat:first-child b { color: var(--orange-600); }
+.o-list { display: grid; gap: 1rem; }
+.o-card { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--blue-600); border-radius: 16px; overflow: hidden; }
+.o-card.is-new { border-left-color: var(--orange-500); }
+.o-card.is-late1 { background: #FFFBEB; border-left-color: #F59E0B; }
+.o-card.is-late2 { background: #FEF2F2; border-left-color: var(--danger); }
+.o-card.is-delivered { border-left-color: var(--ok); }
+.o-card.is-cancelled { border-left-color: #94A3B8; opacity: .75; }
+.o-card__head { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .9rem 1.1rem; border-bottom: 1px solid var(--line); }
+.o-card__head > div { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.o-num { font-size: 1.2rem; color: var(--ink); }
+.o-chips { gap: .4rem; }
+.o-status { font-size: .75rem; font-weight: 800; padding: .25em .75em; border-radius: 999px; background: var(--blue-50); color: var(--blue-700); }
+.o-status--new { background: var(--orange-100); color: var(--orange-600); }
+.o-status--ready { background: #E0E7FF; color: #3730A3; }
+.o-status--delivered { background: #DCFCE7; color: #15803D; }
+.o-status--cancelled { background: #F1F5F9; color: #475569; }
+.o-card__body { display: grid; grid-template-columns: 1fr 1.1fr; gap: 1.2rem; padding: 1rem 1.1rem; }
+.o-buyer { display: grid; gap: .3rem; font-size: .92rem; align-content: start; }
+.o-buyer b { color: var(--ink); font-size: 1rem; }
+.o-wa { color: #15803D; font-weight: 700; }
+.o-notes { background: var(--blue-50); border-radius: 10px; padding: .45rem .7rem; }
+.o-items { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; font-size: .9rem; }
+.o-items li { display: flex; justify-content: space-between; gap: 1rem; }
+.o-items b { color: var(--ink); white-space: nowrap; }
+.o-items .o-total { border-top: 1px solid var(--line); padding-top: .45rem; margin-top: .2rem; font-weight: 800; color: var(--ink); }
+.o-card__actions { display: flex; gap: .5rem; flex-wrap: wrap; padding: .8rem 1.1rem; border-top: 1px solid var(--line); background: #FAFBFE; }
+@media (max-width: 720px) {
+  .o-stats { grid-template-columns: 1fr; gap: .6rem; }
+  .o-card__body { grid-template-columns: 1fr; }
+  .o-card__actions .btn { flex: 1 1 auto; }
+  .a-tab { padding: .7rem .8rem; font-size: .95rem; }
+}

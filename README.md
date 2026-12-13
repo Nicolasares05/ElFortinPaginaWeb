@@ -1,6 +1,6 @@
 # El Fortín · Librería y Regalería
 
-Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años). Los clientes arman un **carrito** y mandan el pedido por **WhatsApp**: no hay pagos online. El dueño carga y edita los productos desde `/admin.html` y los cambios aparecen **al instante**.
+Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años). Los clientes arman un **carrito**, completan sus datos y **confirman el pedido online**: retiro en el local o envío a coordinar, pago por **transferencia** o **efectivo / tarjeta** al retirar o recibir. WhatsApp queda para consultas. El dueño gestiona productos, stock y pedidos desde `/admin.html`.
 
 > **Por la web se venden solo productos de librería y regalería.** Impresiones, fotocopias y anillados se consultan por WhatsApp a los números de `printWhatsapps` en `js/config.js`.
 
@@ -13,6 +13,10 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
 - **Panel** (`admin.html`): login, alta/edición/borrado de productos con foto, sección, categoría, marca, precio, promo (con precio especial), destacado y stock. La lista carga de a 50 con buscador y filtros.
 - **Agregar marca**: botón *“+ Agregar marca”* en el panel. Se cargan las marcas por sección y categoría (ej: Librería › Biromes › BIC), se ven agrupadas con cuántos productos tiene cada una y se pueden quitar. Al crear un producto aparecen como sugerencia.
 - **Descargar Excel**: botón *“⬇ Descargar Excel”* en el panel. Baja un `.xlsx` con todos los productos (hoja *Productos*) y las marcas (hoja *Marcas*). Sirve como copia de seguridad: el plan gratis de Supabase no tiene backups descargables.
+- **Pedidos** (pestaña *Pedidos* del panel): cada compra entra como *Nuevo*. **Confirmar venta** descuenta el stock (todo o nada; si no alcanza, avisa qué falta). Después: *Marcar pagado*, *Listo para retirar/enviar*, *Entregado*. **Cancelar** una venta confirmada devuelve el stock. Contador en rojo, resaltado de pedidos con más de 2 h / 24 h sin confirmar, y aviso con sonido y notificación cuando entra uno (con el panel abierto).
+- **Stock**: cada producto puede tener cantidad (vacío = no se controla). La tienda no deja pedir más de lo que hay y muestra “¡Últimas N!” / “Sin stock”.
+- **Código de barras**: campo en cada producto (se puede escanear con un lector USB). El buscador del panel encuentra el producto por código. Preparado para, más adelante, descontar stock vendiendo en el mostrador con el lector.
+- **Página “Tu pedido”** (`pedido.html`): el comprador ve el número, el estado, los datos para transferir y dónde retirar. Solo se abre con el link secreto que recibe al comprar.
 - **Actualizar precios en masa**: botón *“% Actualizar precios”*: por marca, categoría, toda la librería, toda la regalería o todo. Vista previa, confirmación, historial y **Deshacer**. También ajusta el precio de promo.
 - **Tecnología**: HTML, CSS y JavaScript puros, sin compilar nada. Datos, fotos y login en [Supabase](https://supabase.com) (plan gratis alcanza para ~10.000 productos; ver "Capacidad").
 
@@ -25,7 +29,9 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
 
 ## Pendiente del cliente
 
-- [ ] **WhatsApp de compras** (el del carrito): `business.whatsapp` en `js/config.js`.
+- [ ] **WhatsApp de consultas**: `business.whatsapp` en `js/config.js`.
+- [ ] **Datos para transferencias** (alias, CBU, titular, banco): `transfer` en `js/config.js`.
+- [ ] **Cargar el stock** de los productos desde el panel.
 - [ ] **Marcas** de cada categoría de librería (se cargan desde el panel con “+ Agregar marca”).
 - [ ] Dirección, horarios, Instagram y Facebook (`js/config.js`, en `business` y en `seo`).
 - [ ] Link de Google Maps del local y Perfil de Empresa en Google.

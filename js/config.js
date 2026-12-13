@@ -47,7 +47,16 @@ window.FORTIN_CONFIG = {
   },
 
   // Formas de pago (se muestran en el flyer y en el carrito)
-  payments: ["Transferencia", "Efectivo"],
+  payments: ["Transferencia", "Efectivo", "Tarjeta"],
+
+  // Datos para pagar por transferencia (se muestran después de hacer el pedido)
+  // ⚠️ PENDIENTE: completar con los datos reales del local.
+  transfer: {
+    alias: "",   // ej: "elfortin.libreria"
+    cbu: "",     // CBU o CVU (22 números)
+    holder: "",  // titular de la cuenta
+    bank: "",    // banco o billetera
+  },
 
   // --- Moneda ---
   currency: { locale: "es-AR", code: "ARS" },
