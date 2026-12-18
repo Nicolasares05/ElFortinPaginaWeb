@@ -702,6 +702,8 @@
     $("#tabProducts").hidden = tab !== "products";
     $("#tabOrders").hidden = tab !== "orders";
     $("#tabSettings").hidden = tab !== "settings";
+    $("#tabCash").hidden = tab !== "cash";
+    if (tab === "cash") showCash(cashSub);
     if (tab === "orders") loadOrders(true);
     if (tab === "settings") loadSettingsTab();
   }
@@ -893,6 +895,342 @@
     clearInterval(watchTimer);
     watchTimer = setInterval(refreshCounts, 45000);
   }
+  // =========================================================
+  // Caja: vender en el mostrador, resumen, ventas, por cobrar, compras, costos
+  // =========================================================
+  const U = window.FortinUtils;
+  const METHOD = { cash: "Efectivo", transfer: "Transferencia", card: "Tarjeta", other: "Otro" };
+  const money = (v) => price(Math.round(Number(v) || 0));
+  const dmy = (d) => (d ? d.split("-").reverse().join("/") : "");
+  let cashSub = "pos";
+  function showCash(sub) {
+    cashSub = sub;
+    document.querySelectorAll(".c-subtab").forEach((b) => b.classList.toggle("is-active", b.dataset.csub === sub));
+    document.querySelectorAll(".c-pane").forEach((p) => { p.hidden = p.dataset.cpane !== sub; });
+    $("#cashWarn").hidden = true;
+    if (sub === "pos") { renderPos(); setTimeout(() => $("#posScan").focus(), 50); }
+    if (sub === "summary") loadSummary();
+    if (sub === "sales") loadSales(true);
+    if (sub === "debts") loadDebts();
+    if (sub === "purchases") { if (!$("#purForm").date.value) $("#purForm").date.value = API.todayAR(); loadPurchases(); }
+    if (sub === "costs") loadCosts(true);
+    refreshDebtBadge();
+  }
+  document.querySelectorAll(".c-subtab").forEach((b) => b.addEventListener("click", () => showCash(b.dataset.csub)));
+  const cashError = (e) => {
+    $("#cashWarn").hidden = false;
+    $("#cashWarn").innerHTML = /caja\.sql/.test(errMsg(e)) ? "⚠️ Falta instalar la Caja en Supabase: corré <b>supabase/caja.sql</b> en el SQL Editor." : esc(errMsg(e));
+  };
+  async function refreshDebtBadge() {
+    try {
+      const r = await API.listSales({ onlyDebt: true, limit: 1 });
+      $("#debtBadge").textContent = r.total; $("#debtBadge").hidden = !r.total;
+    } catch (e) { $("#debtBadge").hidden = true; }
+  }
+
+  // ---------- Vender ----------
+  let posLines = [];
+  const pf = $("#posForm");
+  const posTotal = () => posLines.reduce((a, l) => a + (Number(l.unit_price) || 0) * l.quantity, 0);
+  function addToPos(p) {
+    const ex = posLines.find((l) => l.product_id === p.id);
+    if (ex) ex.quantity = Math.min(999, ex.quantity + 1);
+    else posLines.push({ product_id: p.id, name: p.name, quantity: 1, unit_price: U.effPrice(p) ?? 0, stock: p.stock ?? null, brand: p.brand });
+    $("#posResults").hidden = true;
+    $("#posScan").value = "";
+    renderPos();
+    $("#posScan").focus();
+  }
+  function renderPos() {
+    $("#posLines").innerHTML = posLines.length ? posLines.map((l, k) => {
+      const over = l.product_id && l.stock !== null && l.stock !== undefined && l.quantity > Number(l.stock);
+      return `<div class="pos-line" data-k="${k}">
+        <div>${l.product_id ? `<b>${esc(l.name)}</b>` : `<input class="pname" data-f="name" value="${esc(l.name)}" placeholder="¿Qué vendiste?" maxlength="120" />`}
+          <span class="muted">${l.product_id ? (l.stock === null || l.stock === undefined ? "Stock sin controlar" : `Stock: ${fmtN(l.stock)}`) : "No está cargado en la tienda"}${over ? ` · <span class="warn">vendés más de lo que figura</span>` : ""}</span></div>
+        <div class="qty qty--sm"><button type="button" data-q="-1" aria-label="Restar">−</button><input type="number" min="1" max="999" value="${l.quantity}" data-f="quantity" aria-label="Cantidad" /><button type="button" data-q="1" aria-label="Sumar">+</button></div>
+        <div class="pp-wrap"><input class="pp" type="number" min="0" step="1" value="${l.unit_price}" data-f="unit_price" aria-label="Precio unitario" /></div>
+        <span class="sub">${money(l.unit_price * l.quantity)}</span>
+        <button type="button" class="ci__del" data-del aria-label="Quitar">✕</button>
+      </div>`;
+    }).join("") : `<div class="pos-empty">Escaneá un producto con el lector o buscalo por nombre para empezar la venta.</div>`;
+    $("#posTotal").textContent = money(posTotal());
+    $("#posSave").disabled = !posLines.length;
+  }
+  $("#posLines").addEventListener("click", (e) => {
+    const row = e.target.closest(".pos-line"); if (!row) return;
+    const l = posLines[Number(row.dataset.k)];
+    if (e.target.closest("[data-del]")) posLines.splice(Number(row.dataset.k), 1);
+    else if (e.target.closest("[data-q]")) l.quantity = Math.max(1, Math.min(999, l.quantity + Number(e.target.closest("[data-q]").dataset.q)));
+    else return;
+    renderPos();
+  });
+  $("#posLines").addEventListener("change", (e) => {
+    const row = e.target.closest(".pos-line"); if (!row) return;
+    const l = posLines[Number(row.dataset.k)], f = e.target.dataset.f;
+    if (f === "quantity") l.quantity = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+    if (f === "unit_price") l.unit_price = Math.max(0, Math.round(Number(e.target.value) || 0));
+    if (f === "name") l.name = e.target.value.trim();
+    renderPos();
+  });
+  $("#posManual").addEventListener("click", () => {
+    posLines.push({ product_id: null, name: "", quantity: 1, unit_price: 0 });
+    renderPos();
+    const inputs = document.querySelectorAll("#posLines .pname");
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+  let posTimer, posSeq = 0, posFound = [];
+  async function posSearch(q) {
+    const seq = ++posSeq;
+    if (q.length < 2) { $("#posResults").hidden = true; return; }
+    let res;
+    try { res = await API.searchProducts({ q, limit: 8, sort: "name" }); } catch (e) { return; }
+    if (seq !== posSeq) return;
+    posFound = res.items;
+    $("#posResults").hidden = false;
+    $("#posResults").innerHTML = posFound.length ? posFound.map((p, k) => `<button type="button" class="pos-res" data-pk="${k}">
+        <span>${esc(p.name)} <small>${esc([p.brand, p.category].filter(Boolean).join(" · "))}</small></span>
+        <span>${money(U.effPrice(p))} <small>${p.stock === null || p.stock === undefined ? "" : `· stock ${fmtN(p.stock)}`}</small></span></button>`).join("")
+      : `<div class="pos-res">No encontramos “${esc(q)}”. Podés agregarlo como “algo que no está cargado”.</div>`;
+  }
+  $("#posScan").addEventListener("input", (e) => { clearTimeout(posTimer); posTimer = setTimeout(() => posSearch(e.target.value.trim()), 250); });
+  $("#posScan").addEventListener("keydown", async (e) => {
+    if (e.key === "ArrowDown") { const f = document.querySelector("#posResults .pos-res[data-pk]"); if (f) { e.preventDefault(); f.focus(); } return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const q = e.target.value.trim();
+    if (!q) return;
+    clearTimeout(posTimer);
+    try {
+      const p = await API.findByBarcode(q);
+      if (p) { addToPos(p); return; }
+    } catch (err) { /* sigue con la búsqueda por nombre */ }
+    await posSearch(q);
+    if (posFound.length === 1) addToPos(posFound[0]);
+    else if (!posFound.length) toast(`No hay ningún producto con el código o nombre “${q}”.`, "err");
+  });
+  $("#posResults").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pk]"); if (b) addToPos(posFound[Number(b.dataset.pk)]);
+  });
+  pf.addEventListener("change", (e) => {
+    if (e.target.name !== "cond") return;
+    const c = pf.cond.value;
+    $("#posPaidWrap").hidden = c !== "partial";
+    $("#posCustWrap").hidden = c === "full";
+  });
+  $("#posClear").addEventListener("click", () => { posLines = []; renderPos(); $("#posScan").focus(); });
+  pf.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("#posError"); err.textContent = "";
+    if (!posLines.length) return;
+    if (posLines.some((l) => !l.name)) { err.textContent = "Escribí el nombre de lo que no está cargado."; return; }
+    const total = posTotal(), cond = pf.cond.value;
+    let paid = total;
+    if (cond === "later") paid = 0;
+    if (cond === "partial") {
+      paid = Math.round(Number(pf.paid.value));
+      if (!(paid > 0 && paid < total)) { err.textContent = `Lo cobrado tiene que ser más de $ 0 y menos que el total (${money(total)}).`; pf.paid.focus(); return; }
+    }
+    if (cond !== "full" && !pf.customer.value.trim()) { err.textContent = "Poné el nombre del cliente para saber quién debe."; pf.customer.focus(); return; }
+    const btn = $("#posSave"); btn.disabled = true;
+    try {
+      const r = await API.registerSale({
+        items: posLines.map((l) => ({ product_id: l.product_id, name: l.name, quantity: l.quantity, unit_price: Number(l.unit_price) || 0 })),
+        method: pf.method.value, paid, customer: pf.customer.value, phone: pf.phone.value, notes: pf.notes.value, discountStock: pf.discount.checked,
+      });
+      toast(`Venta #${r.number} registrada: ${money(r.total)}${r.balance > 0 ? ` · queda debiendo ${money(r.balance)}` : ""} ✔`);
+      if (r.stock_zero && r.stock_zero.length) toast(`Quedaron sin stock: ${r.stock_zero.join(", ")}`, "err");
+      posLines = []; pf.reset(); $("#posPaidWrap").hidden = true; $("#posCustWrap").hidden = true;
+      renderPos(); loadStats(); refreshDebtBadge();
+      $("#posScan").focus();
+    } catch (e2) { err.textContent = errMsg(e2); cashError(e2); }
+    finally { btn.disabled = !posLines.length; }
+  });
+
+  // ---------- Resumen ----------
+  function periodRange(v) {
+    const today = API.todayAR(), [y, m] = today.split("-").map(Number);
+    const ymd = (yy, mm, dd) => `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+    const last = (yy, mm) => new Date(yy, mm, 0).getDate();
+    if (v === "this") return [ymd(y, m, 1), ymd(y, m, last(y, m))];
+    if (v === "prev") { const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1; return [ymd(py, pm, 1), ymd(py, pm, last(py, pm))]; }
+    return [null, null];
+  }
+  const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  async function loadSummary() {
+    const v = $("#sumPeriod").value, [from, to] = periodRange(v);
+    let s;
+    try { s = await API.cashSummary(from, to); } catch (e) { cashError(e); return; }
+    const row = (label, val, cls = "") => `<tr class="${cls}"><td>${label}</td><td>${money(val)}</td></tr>`;
+    let html = row("Ingresos por ventas de la web", s.online_income)
+      + row("Ingresos por ventas en el local (cobrado)", s.direct_income)
+      + row("Total de ingresos", s.income, "tot")
+      + row("Compras de mercadería", -s.purchases)
+      + row("Flujo de caja neto", s.net, "tot " + (s.net < 0 ? "neg" : "pos"));
+    if (v === "all") {
+      const res = s.income + s.inventory - s.purchases;
+      html += row("Inventario valorizado (stock × costo)", s.inventory, "sub")
+        + `<tr class="tot ${res < 0 ? "neg" : "pos"}"><td>Resultado acumulado (${res < 0 ? "pérdida" : "ganancia"})</td><td>${money(res)}</td></tr>`;
+    }
+    $("#sumTable").innerHTML = html;
+    const notes = [];
+    if (s.missing_costs) notes.push(`Hay ${s.missing_costs} venta(s) o producto(s) vendidos sin costo cargado: el margen da más alto que el real.`);
+    if (v === "all" && s.inventory_missing_costs) notes.push(`${s.inventory_missing_costs} producto(s) con stock no tienen costo: no suman al inventario.`);
+    notes.push("Ventas en el local: cuenta lo cobrado. Web: pedidos marcados como pagados.");
+    $("#sumNote").textContent = notes.join(" ");
+    const pct = s.sales_total > 0 ? Math.round((s.gross_margin / s.sales_total) * 100) : 0;
+    $("#sumKpis").innerHTML = `
+      <div class="kpi"><span>Margen bruto</span><b>${money(s.gross_margin)}</b><small>${pct}% de lo vendido (${money(s.sales_total)})${s.missing_costs ? ` · <span class="neg">faltan costos: da más alto</span>` : ""}</small></div>
+      <div class="kpi"><span>Cuentas por cobrar</span><b>${money(s.receivable)}</b><small>Lo que te deben hoy</small></div>
+      <div class="kpi"><span>Inventario valorizado</span><b>${money(s.inventory)}</b><small>Stock actual × costo</small></div>
+      <div class="kpi"><span>Compras del período</span><b>${money(s.purchases)}</b><small>Mercadería</small></div>`;
+    const ms = s.months || [];
+    const max = Math.max(1, ...ms.map((m) => Math.abs(m.net)));
+    const lbl = (k) => { const [yy, mm] = k.split("-").map(Number); return `${MONTHS[mm - 1]} ${String(yy).slice(2)}`; };
+    $("#sumChart").innerHTML = ms.map((m) => `<div class="bar ${m.net < 0 ? "neg" : ""}" title="${lbl(m.month)}: ${money(m.net)}"><em>${money(m.net)}</em><i style="height:${Math.round((Math.abs(m.net) / max) * 85)}%"></i></div>`).join("");
+    $("#sumLabels").innerHTML = ms.map((m) => `<span>${lbl(m.month)}</span>`).join("");
+    $("#sumMonths").innerHTML = `<tr><td><b>Mes</b></td><td><b>Ingresos</b></td><td><b>Compras</b></td><td><b>Neto</b></td></tr>`
+      + ms.map((m) => `<tr><td>${lbl(m.month)}</td><td>${money(m.income)}</td><td>${money(m.purchases)}</td><td>${money(m.net)}</td></tr>`).join("");
+  }
+  $("#sumPeriod").addEventListener("change", loadSummary);
+
+  // ---------- Ventas ----------
+  const sstate = { items: [], total: 0 };
+  const itemsText = (s) => (s.items || []).map((i) => `${i.quantity} × ${i.name}`).join(", ");
+  function saleRow(s) {
+    const margin = s.total - (s.cost_total || 0);
+    return `<tr data-sid="${esc(s.id)}">
+      <td class="muted">${dmy(s.sold_on)}<small style="display:block">#${s.number}</small></td>
+      <td class="det">${esc(itemsText(s))}${s.customer ? `<small>👤 ${esc(s.customer)}</small>` : ""}${s.notes ? `<small>📝 ${esc(s.notes)}</small>` : ""}</td>
+      <td class="col-pc">${METHOD[s.method] || s.method}</td>
+      <td class="num">${money(s.total)}${s.balance > 0 ? `<small class="neg" style="display:block">debe ${money(s.balance)}</small>` : ""}</td>
+      <td class="num col-pc">${s.cost_missing ? `<span class="neg" title="Algún producto no tiene costo cargado">falta costo</span>` : money(s.cost_total)}</td>
+      <td class="num ${margin < 0 ? "neg" : "posv"}">${s.cost_missing ? "—" : money(margin)}</td>
+      <td><button class="icon-btn icon-btn--danger" data-sdel title="Borrar venta" aria-label="Borrar venta #${s.number}">🗑️</button></td></tr>`;
+  }
+  async function loadSales(reset) {
+    let r;
+    try { r = await API.listSales({ limit: 30, offset: reset ? 0 : sstate.items.length }); } catch (e) { cashError(e); return; }
+    sstate.items = reset ? r.items : sstate.items.concat(r.items); sstate.total = r.total;
+    $("#salesTable").innerHTML = `<tr><th>Fecha</th><th>Detalle</th><th class="col-pc">Medio</th><th>Importe</th><th class="col-pc">Costo</th><th>Margen</th><th></th></tr>`
+      + (sstate.items.length ? sstate.items.map(saleRow).join("") : `<tr class="empty-row"><td colspan="7">Todavía no hay ventas en el local.</td></tr>`);
+    $("#salesCount").textContent = r.total ? `Mostrando ${fmtN(sstate.items.length)} de ${fmtN(r.total)} ventas del local` : "";
+    $("#salesMoreWrap").hidden = sstate.items.length >= r.total;
+  }
+  $("#salesMore").addEventListener("click", () => loadSales(false));
+  $("#salesTable").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sdel]"); if (!b) return;
+    const s = sstate.items.find((x) => x.id === b.closest("tr").dataset.sid); if (!s) return;
+    askConfirm({
+      title: `¿Borrar la venta #${s.number}?`,
+      text: s.stock_applied ? "Se borra la venta con sus cobros y el stock que se había descontado vuelve." : "Se borra la venta con sus cobros.",
+      ok: "Borrar venta",
+      run: async () => { await API.deleteSale(s.id); toast(`Venta #${s.number} borrada`); await loadSales(true); loadStats(); refreshDebtBadge(); },
+    });
+  });
+
+  // ---------- Por cobrar ----------
+  let debts = [];
+  async function loadDebts() {
+    let r;
+    try { r = await API.listSales({ onlyDebt: true, limit: 200 }); } catch (e) { cashError(e); return; }
+    debts = r.items;
+    const sum = debts.reduce((a, s) => a + s.balance, 0);
+    $("#debtsCount").textContent = debts.length ? `${debts.length} cliente(s) deben en total ${money(sum)}` : "";
+    $("#debtsTable").innerHTML = `<tr><th>Cliente</th><th class="col-pc">Detalle</th><th>Total</th><th>Debe</th><th>Anotar cobro</th></tr>`
+      + (debts.length ? debts.map((s) => `<tr data-sid="${esc(s.id)}">
+        <td><b>${esc(s.customer || "Sin nombre")}</b>${s.phone ? `<small style="display:block"><a href="https://wa.me/${esc(waNumber(s.phone))}?text=${encodeURIComponent(`Hola ${(s.customer || "").split(" ")[0]}! Te escribo de El Fortín por el saldo de tu compra del ${dmy(s.sold_on)}: ${money(s.balance)}.`)}" target="_blank" rel="noopener" class="o-wa">💬 ${esc(s.phone)}</a></small>` : ""}<small class="muted" style="display:block">${dmy(s.sold_on)}</small></td>
+        <td class="det col-pc">${esc(itemsText(s))}</td>
+        <td class="num">${money(s.total)}</td>
+        <td class="num neg">${money(s.balance)}</td>
+        <td><div class="pay-inline"><input type="number" min="1" max="${s.balance}" step="1" value="${Math.round(s.balance)}" data-pamt aria-label="Monto" />
+          <select data-pm aria-label="Medio">${Object.entries(METHOD).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+          <button class="btn btn--sm btn--primary" data-pay>Anotar</button></div></td></tr>`).join("")
+        : `<tr class="empty-row"><td colspan="5">🎉 Nadie te debe nada.</td></tr>`);
+  }
+  $("#debtsTable").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-pay]"); if (!b) return;
+    const tr = b.closest("tr"), s = debts.find((x) => x.id === tr.dataset.sid);
+    const amount = Math.round(Number(tr.querySelector("[data-pamt]").value));
+    b.disabled = true;
+    try {
+      const r = await API.registerPayment({ saleId: s.id, amount, method: tr.querySelector("[data-pm]").value });
+      toast(r.balance > 0 ? `Cobro anotado. ${s.customer} todavía debe ${money(r.balance)}.` : `¡${s.customer} terminó de pagar! ✔`);
+      await loadDebts(); refreshDebtBadge();
+    } catch (err) { toast(errMsg(err), "err"); b.disabled = false; }
+  });
+
+  // ---------- Compras ----------
+  let purch = [];
+  async function loadPurchases() {
+    let r;
+    try { r = await API.listPurchases({ limit: 100 }); } catch (e) { cashError(e); return; }
+    purch = r.items;
+    $("#purTable").innerHTML = `<tr><th>Fecha</th><th>Detalle</th><th>Total</th><th></th></tr>`
+      + (purch.length ? purch.map((p) => `<tr data-pid="${esc(p.id)}"><td class="muted">${dmy(p.bought_on)}</td><td>${esc(p.detail)}</td><td class="num">${money(p.total)}</td>
+        <td><button class="icon-btn icon-btn--danger" data-pdel aria-label="Borrar compra">🗑️</button></td></tr>`).join("")
+        : `<tr class="empty-row"><td colspan="4">Todavía no hay compras anotadas.</td></tr>`);
+  }
+  $("#purForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target; $("#purError").textContent = "";
+    const dup = purch.find((p) => p.bought_on === f.date.value && Number(p.total) === Number(f.total.value));
+    if (dup && !confirm(`Ya hay una compra del ${dmy(dup.bought_on)} por ${money(dup.total)} (“${dup.detail}”). ¿Seguro que no la estás cargando dos veces?`)) return;
+    try {
+      await API.addPurchase({ date: f.date.value, detail: f.detail.value, total: f.total.value });
+      toast("Compra anotada ✔"); f.detail.value = ""; f.total.value = ""; f.detail.focus();
+      await loadPurchases();
+    } catch (err) { $("#purError").textContent = errMsg(err); }
+  });
+  $("#purTable").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pdel]"); if (!b) return;
+    const p = purch.find((x) => x.id === b.closest("tr").dataset.pid); if (!p) return;
+    askConfirm({ title: "¿Borrar esta compra?", text: `${p.detail} · ${money(p.total)}`, ok: "Borrar",
+      run: async () => { await API.deletePurchase(p.id); toast("Compra borrada"); await loadPurchases(); } });
+  });
+
+  // ---------- Costos ----------
+  const cstate = { items: [], costs: {}, total: 0, seq: 0 };
+  function costRow(p) {
+    const c = cstate.costs[p.id], pr = U.effPrice(p);
+    const m = c !== undefined && pr ? Math.round(((pr - c) / pr) * 100) : null;
+    return `<tr data-cid="${esc(p.id)}"><td><b>${esc(p.name)}</b><small class="muted" style="display:block">${esc([API.SECTIONS[p.section], p.category, p.brand].filter(Boolean).join(" · "))}</small></td>
+      <td class="num">${money(pr)}</td>
+      <td><input class="cost" type="number" min="0" step="1" inputmode="numeric" value="${c ?? ""}" placeholder="—" aria-label="Costo de ${esc(p.name)}" /></td>
+      <td class="num ${m === null ? "" : m < 0 ? "neg" : "posv"}">${m === null ? "—" : m + "%"}</td></tr>`;
+  }
+  async function loadCosts(reset) {
+    const seq = ++cstate.seq;
+    let r, costs;
+    try {
+      r = await API.searchProducts({ q: $("#costQ").value.trim(), section: $("#costSection").value || null, sort: "name", limit: 50, offset: reset ? 0 : cstate.items.length });
+      costs = await API.getCosts(r.items.map((p) => p.id));
+    } catch (e) { cashError(e); return; }
+    if (seq !== cstate.seq) return;
+    cstate.items = reset ? r.items : cstate.items.concat(r.items); cstate.total = r.total;
+    Object.assign(cstate.costs, costs);
+    $("#costTable").innerHTML = `<tr><th>Producto</th><th>Precio</th><th>Costo</th><th>Margen</th></tr>`
+      + (cstate.items.length ? cstate.items.map(costRow).join("") : `<tr class="empty-row"><td colspan="4">No hay productos.</td></tr>`);
+    $("#costMoreWrap").hidden = cstate.items.length >= r.total;
+  }
+  let costTimer;
+  $("#costQ").addEventListener("input", () => { clearTimeout(costTimer); costTimer = setTimeout(() => loadCosts(true), 300); });
+  $("#costSection").addEventListener("change", () => loadCosts(true));
+  $("#costMore").addEventListener("click", () => loadCosts(false));
+  $("#costTable").addEventListener("change", async (e) => {
+    if (!e.target.matches("input.cost")) return;
+    const tr = e.target.closest("tr"), id = tr.dataset.cid, raw = e.target.value.trim();
+    const v = raw === "" ? null : Math.round(Number(raw));
+    if (v !== null && !(v >= 0)) { toast("El costo tiene que ser un número.", "err"); return; }
+    try {
+      await API.setCost(id, v);
+      if (v === null) delete cstate.costs[id]; else cstate.costs[id] = v;
+      const p = cstate.items.find((x) => x.id === id);
+      tr.outerHTML = costRow(p);
+      const inp = document.querySelector(`#costTable tr[data-cid="${CSS.escape(id)}"] input.cost`);
+      if (inp) { inp.classList.add("saved"); setTimeout(() => inp.classList.remove("saved"), 1200); }
+    } catch (err) { toast(errMsg(err), "err"); }
+  });
+
   // ---------- Ajustes de la tienda ----------
   const sf = $("#setForm");
   const fmtPhone = (n) => {

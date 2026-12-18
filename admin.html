@@ -73,6 +73,7 @@
       <nav class="a-tabs" role="tablist" aria-label="Secciones del panel">
         <button class="a-tab is-active" role="tab" aria-selected="true" data-tab="products">📦 Productos</button>
         <button class="a-tab" role="tab" aria-selected="false" data-tab="orders">🧾 Pedidos <span class="a-badge" id="ordersBadge" hidden>0</span></button>
+        <button class="a-tab" role="tab" aria-selected="false" data-tab="cash">💰 Caja</button>
         <button class="a-tab" role="tab" aria-selected="false" data-tab="settings">⚙️ Ajustes</button>
       </nav>
 
@@ -156,6 +157,135 @@
         <div class="o-list" id="oList"></div>
         <div class="empty" id="oEmpty" hidden><p>No hay pedidos en esta lista.</p></div>
         <div class="more" id="oMoreWrap" hidden><button class="btn btn--outline" id="oMore">Cargar más</button></div>
+      </section>
+
+      <!-- Caja -->
+      <section id="tabCash" hidden>
+        <nav class="c-sub" role="tablist" aria-label="Caja">
+          <button class="c-subtab is-active" data-csub="pos">🧾 Vender</button>
+          <button class="c-subtab" data-csub="summary">📊 Resumen</button>
+          <button class="c-subtab" data-csub="sales">Ventas</button>
+          <button class="c-subtab" data-csub="debts">Por cobrar <span class="a-badge" id="debtBadge" hidden>0</span></button>
+          <button class="c-subtab" data-csub="purchases">Compras</button>
+          <button class="c-subtab" data-csub="costs">Costos</button>
+        </nav>
+        <div class="set-warn" id="cashWarn" hidden></div>
+
+        <!-- Vender en el mostrador -->
+        <div class="c-pane" data-cpane="pos">
+          <div class="pos">
+            <div class="pos__main">
+              <label class="pos-scan">
+                <span>📷 Escaneá el código o buscá por nombre</span>
+                <input id="posScan" autocomplete="off" placeholder="Código de barras o nombre del producto..." />
+              </label>
+              <div class="pos-results" id="posResults" hidden></div>
+              <button type="button" class="link pos-manual" id="posManual">+ Agregar algo que no está cargado (ej: fotocopias)</button>
+              <div class="pos-lines" id="posLines"></div>
+            </div>
+            <form class="pos__side card form" id="posForm" novalidate>
+              <div class="pos-total"><span>Total</span><b id="posTotal">$ 0</b></div>
+              <fieldset class="opts">
+                <legend>Medio de pago</legend>
+                <div class="pos-methods">
+                  <label class="day"><input type="radio" name="method" value="cash" checked /><span>💵 Efectivo</span></label>
+                  <label class="day"><input type="radio" name="method" value="transfer" /><span>🏦 Transferencia</span></label>
+                  <label class="day"><input type="radio" name="method" value="card" /><span>💳 Tarjeta</span></label>
+                  <label class="day"><input type="radio" name="method" value="other" /><span>Otro</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="opts">
+                <legend>Cobro</legend>
+                <div class="pos-methods">
+                  <label class="day"><input type="radio" name="cond" value="full" checked /><span>Contado</span></label>
+                  <label class="day"><input type="radio" name="cond" value="partial" /><span>Pago parcial</span></label>
+                  <label class="day"><input type="radio" name="cond" value="later" /><span>A cobrar</span></label>
+                </div>
+              </fieldset>
+              <label id="posPaidWrap" hidden>Cobrado ahora ($)<input name="paid" type="number" min="0" step="1" inputmode="numeric" /></label>
+              <div id="posCustWrap" hidden class="form__row">
+                <label>Cliente *<input name="customer" maxlength="80" /></label>
+                <label>Teléfono<input name="phone" type="tel" maxlength="30" /></label>
+              </div>
+              <label>Nota <small class="muted">(opcional)</small><input name="notes" maxlength="300" /></label>
+              <label class="toggle"><input type="checkbox" name="discount" checked /><span></span> Descontar del stock</label>
+              <p class="form-error" id="posError" role="alert"></p>
+              <button type="submit" class="btn btn--accent btn--block btn--lg" id="posSave" disabled>Registrar venta</button>
+              <button type="button" class="link" id="posClear">Vaciar</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Resumen -->
+        <div class="c-pane" data-cpane="summary" hidden>
+          <div class="toolbar">
+            <select id="sumPeriod" aria-label="Período">
+              <option value="this">Este mes</option>
+              <option value="prev">Mes anterior</option>
+              <option value="all">Histórico</option>
+            </select>
+          </div>
+          <div class="sum-grid">
+            <div class="card sum-card">
+              <h3>Estado de resultados</h3>
+              <table class="sum-table" id="sumTable"></table>
+              <p class="muted sum-note" id="sumNote"></p>
+            </div>
+            <div class="sum-side">
+              <div class="kpis" id="sumKpis"></div>
+              <div class="card sum-card">
+                <h3>Flujo de caja, últimos 6 meses</h3>
+                <div class="chart" id="sumChart"></div>
+                <div class="chart-labels" id="sumLabels"></div>
+                <p class="chart-legend"><i style="background:#257DE0"></i>Ingresos mayores que compras <i style="background:#F47230"></i>Más compras que ingresos</p>
+                <details class="chart-table"><summary>Ver como tabla</summary><table class="sum-table" id="sumMonths"></table></details>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ventas -->
+        <div class="c-pane" data-cpane="sales" hidden>
+          <p class="muted a-count" id="salesCount"></p>
+          <div class="c-table-wrap"><table class="c-table" id="salesTable"></table></div>
+          <div class="more" id="salesMoreWrap" hidden><button class="btn btn--outline" id="salesMore">Cargar más</button></div>
+        </div>
+
+        <!-- Por cobrar -->
+        <div class="c-pane" data-cpane="debts" hidden>
+          <p class="muted a-count" id="debtsCount"></p>
+          <div class="c-table-wrap"><table class="c-table" id="debtsTable"></table></div>
+        </div>
+
+        <!-- Compras -->
+        <div class="c-pane" data-cpane="purchases" hidden>
+          <form class="card form c-inline" id="purForm" novalidate>
+            <h3>+ Registrar compra de mercadería</h3>
+            <div class="c-inline__row">
+              <label>Fecha<input name="date" type="date" /></label>
+              <label class="grow">Detalle<input name="detail" maxlength="160" placeholder="Ej: Biromes BIC x 100 (proveedor X)" /></label>
+              <label>Total ($)<input name="total" type="number" min="1" step="1" inputmode="numeric" /></label>
+              <button type="submit" class="btn btn--primary">Guardar</button>
+            </div>
+            <p class="form-error" id="purError" role="alert"></p>
+            <p class="muted set-help">La mercadería que ya tenían antes de empezar a anotar conviene cargarla una vez como “Inventario inicial”.</p>
+          </form>
+          <div class="c-table-wrap"><table class="c-table" id="purTable"></table></div>
+        </div>
+
+        <!-- Costos -->
+        <div class="c-pane" data-cpane="costs" hidden>
+          <div class="toolbar">
+            <label class="search">
+              <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"/></svg>
+              <input type="search" id="costQ" placeholder="Buscar producto..." />
+            </label>
+            <select id="costSection" aria-label="Sección"><option value="">Todas</option><option value="libreria">Librería</option><option value="regaleria">Regalería</option></select>
+          </div>
+          <p class="muted set-help">Cuánto te cuesta cada producto. Se guarda solo al cambiar el número. Es privado: no se ve en la tienda.</p>
+          <div class="c-table-wrap"><table class="c-table" id="costTable"></table></div>
+          <div class="more" id="costMoreWrap" hidden><button class="btn btn--outline" id="costMore">Cargar más</button></div>
+        </div>
       </section>
 
       <!-- Ajustes -->

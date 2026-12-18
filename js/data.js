@@ -110,6 +110,94 @@
   const DEMO_BATCHES = "fortin_demo_batches_v2";
   const DEMO_BRANDS = "fortin_demo_brands_v1";
   let settingsPromise = null;
+
+  // ---------- Caja en modo demo ----------
+  const DEMO_SALES = "fortin_demo_sales_v1", DEMO_PURCH = "fortin_demo_purchases_v1", DEMO_COSTS = "fortin_demo_costs_v1";
+  const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { throw new Error("No se pudo guardar en modo demo."); } };
+  const todayAR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+  const saleView = (x) => {
+    const paid = (x.payments || []).reduce((a, p) => a + p.amount, 0);
+    return { ...x, paid, balance: Math.round((x.total - paid) * 100) / 100 };
+  };
+  function demoRegisterSale({ items, method, paid = null, customer, phone, notes, date, discountStock = true }) {
+    if (!Array.isArray(items) || !items.length) throw new Error("La venta no tiene productos.");
+    if (!["cash", "transfer", "card", "other"].includes(method)) throw new Error("Elegí el medio de pago.");
+    const products = demoLoad(), costs = loadJSON(DEMO_COSTS, {});
+    let total = 0, cost = 0, missing = false;
+    const warn = [];
+    const lines = items.map((i) => {
+      const q = Number(i.quantity), up = Number(i.unit_price);
+      if (!(q >= 1 && q <= 999)) throw new Error("Cantidad inválida.");
+      if (!(up >= 0)) throw new Error("Precio inválido.");
+      const p = i.product_id ? products.find((x) => x.id === i.product_id) : null;
+      if (i.product_id && !p) throw new Error("Un producto de la venta ya no existe.");
+      const name = String(i.name || (p && p.name) || "").trim();
+      if (!name) throw new Error("Falta el nombre de un producto.");
+      const uc = p && hasPrice(costs[p.id]) ? Number(costs[p.id]) : null;
+      if (uc === null) missing = true;
+      let taken = 0;
+      if (p && discountStock && hasPrice(p.stock)) {
+        taken = Math.min(Number(p.stock), q);
+        p.stock = Number(p.stock) - taken;
+        if (p.stock === 0) warn.push(name);
+      }
+      total += up * q; cost += (uc || 0) * q;
+      return { product_id: p ? p.id : null, name, quantity: q, unit_price: up, unit_cost: uc, subtotal: up * q, stock_taken: taken };
+    });
+    const pay = paid === null || paid === undefined ? total : Number(paid);
+    if (pay < 0 || pay > total) throw new Error("Lo cobrado no puede ser mayor que el total.");
+    if (pay < total && !String(customer || "").trim()) throw new Error("Si queda saldo a cobrar, poné el nombre del cliente.");
+    demoSave(products);
+    const list = loadJSON(DEMO_SALES, []);
+    const sold_on = date || todayAR();
+    const sale = {
+      id: uid(), number: list.reduce((m, x) => Math.max(m, x.number), 0) + 1, sold_on, method, total, cost_total: cost, cost_missing: missing,
+      customer: String(customer || "").trim() || null, phone: String(phone || "").trim() || null, notes: String(notes || "").trim() || null,
+      stock_applied: !!discountStock, created_at: new Date().toISOString(), items: lines,
+      payments: pay > 0 ? [{ amount: pay, method, paid_on: sold_on }] : [],
+    };
+    list.push(sale); saveJSON(DEMO_SALES, list);
+    return { id: sale.id, number: sale.number, total, paid: pay, balance: total - pay, stock_zero: warn };
+  }
+  function demoSummary(from, to) {
+    const inR = (d) => (!from || d >= from) && (!to || d <= to);
+    const dAR = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+    const costs = loadJSON(DEMO_COSTS, {}), sales = loadJSON(DEMO_SALES, []), purch = loadJSON(DEMO_PURCH, []);
+    const orders = ordersLoad().filter((o) => o.paid && o.status !== "cancelled");
+    const oDate = (o) => dAR(o.paid_at || o.delivered_at || o.created_at);
+    let online = 0, onlineCost = 0, missing = 0;
+    orders.filter((o) => inR(oDate(o))).forEach((o) => {
+      online += Number(o.total);
+      o.order_items.forEach((i) => { const c = costs[i.product_id]; if (hasPrice(c)) onlineCost += c * i.quantity; else missing++; });
+    });
+    const direct = sales.flatMap((s) => s.payments).filter((p) => inR(p.paid_on)).reduce((a, p) => a + p.amount, 0);
+    const sold = sales.filter((s) => inR(s.sold_on));
+    const salesTotal = sold.reduce((a, s) => a + s.total, 0), salesCost = sold.reduce((a, s) => a + s.cost_total, 0);
+    missing += sold.filter((s) => s.cost_missing).length;
+    const purchases = purch.filter((p) => inR(p.bought_on)).reduce((a, p) => a + p.total, 0);
+    const receivable = sales.map(saleView).reduce((a, s) => a + s.balance, 0);
+    let inventory = 0, invMissing = 0;
+    demoLoad().forEach((p) => {
+      if (!hasPrice(p.stock) || p.stock <= 0) return;
+      if (hasPrice(costs[p.id])) inventory += p.stock * costs[p.id]; else invMissing++;
+    });
+    const months = [];
+    const now = new Date();
+    for (let k = 5; k >= 0; k--) {
+      const m = new Date(now.getFullYear(), now.getMonth() - k, 1);
+      const key = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`;
+      const inc = orders.filter((o) => oDate(o).startsWith(key)).reduce((a, o) => a + Number(o.total), 0)
+        + sales.flatMap((s) => s.payments).filter((p) => p.paid_on.startsWith(key)).reduce((a, p) => a + p.amount, 0);
+      const pur = purch.filter((p) => p.bought_on.startsWith(key)).reduce((a, p) => a + p.total, 0);
+      months.push({ month: key, income: inc, purchases: pur, net: inc - pur });
+    }
+    return {
+      online_income: online, direct_income: direct, income: online + direct, purchases, net: online + direct - purchases,
+      sales_total: salesTotal + online, cost_of_sales: salesCost + onlineCost, gross_margin: salesTotal + online - salesCost - onlineCost,
+      missing_costs: missing, receivable, inventory, inventory_missing_costs: invMissing, months,
+    };
+  }
   const DEMO_ORDERS = "fortin_demo_orders_v1";
   function ordersLoad() {
     try { return JSON.parse(localStorage.getItem(DEMO_ORDERS)) || []; } catch (e) { return []; }
@@ -598,6 +686,124 @@
       return data || [];
     },
 
+    // --- Caja: mostrador, cobros, compras, costos y resumen ---
+    async findByBarcode(code) {
+      code = String(code || "").trim();
+      if (!code) return null;
+      if (isDemo) return demoLoad().find((p) => p.barcode === code) || null;
+      const { data, error } = await sb.from("products")
+        .select("id,section,name,brand,category,price,promo,promo_price,image_url,available,stock,barcode").eq("barcode", code).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    async registerSale(sale) {
+      if (isDemo) return demoRegisterSale(sale);
+      const { data, error } = await sb.rpc("register_sale", {
+        p_items: sale.items, p_method: sale.method, p_paid: sale.paid ?? null, p_customer: sale.customer || null,
+        p_phone: sale.phone || null, p_notes: sale.notes || null, p_date: sale.date || null, p_discount_stock: sale.discountStock !== false,
+      });
+      if (error) throw new Error(/register_sale|schema cache/i.test(error.message) ? "Falta instalar la Caja en Supabase: corré supabase/caja.sql." : error.message);
+      return data;
+    },
+    async listSales({ onlyDebt = false, limit = 30, offset = 0 } = {}) {
+      if (isDemo) {
+        let l = loadJSON(DEMO_SALES, []).map(saleView);
+        if (onlyDebt) l = l.filter((x) => x.balance > 0);
+        l.sort((a, b) => (b.sold_on.localeCompare(a.sold_on)) || (new Date(b.created_at) - new Date(a.created_at)));
+        return { total: l.length, items: l.slice(offset, offset + limit) };
+      }
+      let q = sb.from("cash_sales_view").select("*", { count: "exact" });
+      if (onlyDebt) q = q.gt("balance", 0);
+      const { data, error, count } = await q.order("sold_on", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + limit - 1);
+      if (error) throw new Error(/cash_sales_view|schema cache/i.test(error.message) ? "Falta instalar la Caja en Supabase: corré supabase/caja.sql." : error.message);
+      return { total: count || 0, items: data };
+    },
+    async deleteSale(id) {
+      if (isDemo) {
+        const l = loadJSON(DEMO_SALES, []), sale = l.find((x) => x.id === id);
+        if (!sale) throw new Error("Venta no encontrada.");
+        if (sale.stock_applied) {
+          const products = demoLoad();
+          sale.items.forEach((i) => { const p = products.find((x) => x.id === i.product_id); if (p && i.stock_taken > 0 && hasPrice(p.stock)) p.stock = Number(p.stock) + i.stock_taken; });
+          demoSave(products);
+        }
+        saveJSON(DEMO_SALES, l.filter((x) => x.id !== id));
+        return;
+      }
+      const { error } = await sb.rpc("delete_sale", { p_id: id });
+      if (error) throw new Error(error.message);
+    },
+    async registerPayment({ saleId, amount, method, date }) {
+      if (isDemo) {
+        const l = loadJSON(DEMO_SALES, []), sale = l.find((x) => x.id === saleId);
+        if (!sale) throw new Error("Venta no encontrada.");
+        const bal = saleView(sale).balance;
+        if (!(amount > 0)) throw new Error("El monto tiene que ser mayor a 0.");
+        if (amount > bal) throw new Error(`El cobro es mayor que lo que debe (${window.FortinUtils.price(bal)}).`);
+        sale.payments.push({ amount: Number(amount), method, paid_on: date || todayAR() });
+        saveJSON(DEMO_SALES, l);
+        return { balance: bal - amount };
+      }
+      const { data, error } = await sb.rpc("register_payment", { p_sale: saleId, p_amount: amount, p_method: method, p_date: date || null });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async listPurchases({ limit = 50, offset = 0 } = {}) {
+      if (isDemo) {
+        const l = loadJSON(DEMO_PURCH, []).sort((a, b) => b.bought_on.localeCompare(a.bought_on));
+        return { total: l.length, items: l.slice(offset, offset + limit) };
+      }
+      const { data, error, count } = await sb.from("purchases").select("*", { count: "exact" })
+        .order("bought_on", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + limit - 1);
+      if (error) throw new Error(/purchases|schema cache/i.test(error.message) ? "Falta instalar la Caja en Supabase: corré supabase/caja.sql." : error.message);
+      return { total: count || 0, items: data };
+    },
+    async addPurchase({ date, detail, total }) {
+      detail = String(detail || "").trim();
+      if (!detail) throw new Error("Escribí qué compraste.");
+      if (!(Number(total) > 0)) throw new Error("El total tiene que ser mayor a 0.");
+      if (isDemo) {
+        const l = loadJSON(DEMO_PURCH, []);
+        const item = { id: uid(), bought_on: date || todayAR(), detail, total: Number(total), created_at: new Date().toISOString() };
+        l.push(item); saveJSON(DEMO_PURCH, l);
+        return item;
+      }
+      const { data, error } = await sb.from("purchases").insert({ bought_on: date || todayAR(), detail, total: Number(total) }).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async deletePurchase(id) {
+      if (isDemo) { saveJSON(DEMO_PURCH, loadJSON(DEMO_PURCH, []).filter((x) => x.id !== id)); return; }
+      const { error } = await sb.from("purchases").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    async getCosts(ids) {
+      if (!ids.length) return {};
+      if (isDemo) { const c = loadJSON(DEMO_COSTS, {}); return Object.fromEntries(ids.filter((i) => i in c).map((i) => [i, c[i]])); }
+      const { data, error } = await sb.rpc("get_costs", { p_ids: ids });
+      if (error) throw new Error(/get_costs|schema cache/i.test(error.message) ? "Falta instalar la Caja en Supabase: corré supabase/caja.sql." : error.message);
+      return data || {};
+    },
+    async setCost(productId, cost) {
+      if (isDemo) {
+        const c = loadJSON(DEMO_COSTS, {});
+        if (cost === null) delete c[productId]; else c[productId] = Number(cost);
+        saveJSON(DEMO_COSTS, c);
+        return;
+      }
+      const { error } = cost === null
+        ? await sb.from("product_costs").delete().eq("product_id", productId)
+        : await sb.from("product_costs").upsert({ product_id: productId, cost: Number(cost), updated_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+    },
+    async cashSummary(from = null, to = null) {
+      if (isDemo) return demoSummary(from, to);
+      const { data, error } = await sb.rpc("cash_summary", { p_from: from, p_to: to });
+      if (error) throw new Error(/cash_summary|schema cache/i.test(error.message) ? "Falta instalar la Caja en Supabase: corré supabase/caja.sql." : error.message);
+      return data;
+    },
+    todayAR,
+
     // --- Avisos por email ---
     async getNotifySettings() {
       if (isDemo) {
@@ -792,7 +998,7 @@
     },
 
     async resetDemo() {
-      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS, DEMO_ORDERS].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
+      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS, DEMO_ORDERS, DEMO_SALES, DEMO_PURCH, DEMO_COSTS].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
     },
   };
 

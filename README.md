@@ -11,6 +11,11 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
   - **Tienda** separada en **Librería** y **Regalería** → categorías → marcas, con buscador (sin importar tildes) y orden por precio. Carga de a 24 productos con "Ver más": pensada para ~10.000 productos.
   - **Carrito** que se guarda en el navegador; elegís forma de pago y se envía el pedido armado por WhatsApp.
 - **Panel** (`admin.html`): login, alta/edición/borrado de productos con foto, sección, categoría, marca, precio, promo (con precio especial), destacado y stock. La lista carga de a 50 con buscador y filtros.
+- **Caja** (pestaña del panel, todo privado):
+  - **Vender**: venta en el mostrador escaneando con el lector de códigos (o buscando por nombre). Suma productos, permite cambiar cantidad y precio, y agregar cosas que no están cargadas (ej: fotocopias). Medio de pago y cobro de contado, parcial o “a cobrar”. Descuenta el stock (nunca queda negativo: si no alcanzaba, queda en 0 y avisa).
+  - **Resumen**: este mes, mes anterior o histórico. Ingresos de la web (pedidos pagados) y del local (lo cobrado), compras, flujo de caja neto, margen bruto, cuentas por cobrar, inventario valorizado y gráfico de los últimos 6 meses.
+  - **Ventas** (con costo y margen; borrar una venta devuelve el stock exacto), **Por cobrar** (quién debe, link a su WhatsApp y anotar cobros), **Compras** de mercadería y **Costos** de cada producto (no se ven en la tienda).
+  - Tip: cargar los costos de todos los productos y la mercadería que ya había como compra “Inventario inicial”, si no el resultado da mejor de lo real.
 - **Ajustes** (pestaña del panel): WhatsApp de consultas y de impresiones, datos para transferencias, dirección, horarios, Google Maps, redes, y activar o desactivar el envío. Se guardan en la base de datos y se ven en la página al instante.
 - **Administradores**: en Ajustes se carga la lista de emails que pueden usar el panel. Con la lista vacía entra cualquier usuario creado en Supabase.
 - **Historial de pedidos**: cada pedido guarda quién lo confirmó, marcó pagado, listo o entregado, y cuándo. El comprador ve la fecha de cada paso en “Tu pedido”.
@@ -53,6 +58,7 @@ Correrlos **en este orden**. Todos se pueden volver a correr sin perder datos.
 | 1 | `supabase/schema.sql` | Productos, marcas, búsqueda, aumentos de precios, pedidos y stock |
 | 2 | `supabase/mejoras-base.sql` | Ajustes de la tienda desde el panel, lista de administradores, historial de pedidos |
 | 3 | `supabase/avisos-email.sql` | Avisos y recordatorios de pedidos por email (ver “Avisos por email”) |
+| 4 | `supabase/caja.sql` | Caja: ventas en el mostrador, cobros, compras, costos y resumen |
 
 > Regla: primero la base de datos y después la web. Si un cambio necesita SQL nuevo, correlo antes de publicar.
 
