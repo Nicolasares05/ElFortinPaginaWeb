@@ -20,7 +20,7 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
   - **📂 Categorías** (Productos): ordenar cómo aparecen en la tienda y renombrarlas (se cambia en todos los productos y marcas).
   - **🔔 Avisame cuando vuelva**: en un producto sin stock el cliente deja su nombre y WhatsApp o email. En el panel (**Esperando stock**) se ve quién espera qué, con link a su WhatsApp. Si dejó email y los emails al comprador están activos, se le avisa solo al reponer el stock.
   - **⭐ Opiniones** (Pedidos): el comprador puede opinar desde “Tu pedido” cuando figura como entregado. Se publican en la tienda recién cuando el dueño las aprueba, con el promedio de estrellas.
-  - **Catálogo para Google y Meta**: `/catalogo-google.tsv` y `/catalogo-meta.csv` se arman solos con los productos que tienen precio y foto (función `api/catalogo.js` de Vercel). Ver “Catálogo para Google Shopping, Facebook e Instagram”.
+  - **Catálogo para Google y Meta**: `/catalogo-google.tsv` y `/catalogo-meta.csv` se arman solos con los productos que tienen precio y foto, cada vez que se publica la página (`scripts/build.mjs`). Ver “Catálogo para Google Shopping, Facebook e Instagram”.
 - **Ajustes** (pestaña del panel): WhatsApp de consultas y de impresiones, datos para transferencias, dirección, horarios, Google Maps, redes, y activar o desactivar el envío. Se guardan en la base de datos y se ven en la página al instante.
 - **Administradores**: en Ajustes se carga la lista de emails que pueden usar el panel. Con la lista vacía entra cualquier usuario creado en Supabase.
 - **Historial de pedidos**: cada pedido guarda quién lo confirmó, marcó pagado, listo o entregado, y cuándo. El comprador ve la fecha de cada paso en “Tu pedido”.
@@ -132,7 +132,9 @@ La tienda publica sola un catálogo con todos los productos que tienen **precio 
 - Google: `https://DOMINIO/catalogo-google.tsv`
 - Meta (Facebook / Instagram): `https://DOMINIO/catalogo-meta.csv`
 
-Se actualiza solo (como máximo cada 1 hora). Para usarlo:
+Se actualiza **cada vez que se publica la página**. Para que se actualice solo todos los días: Vercel → proyecto → **Settings → Git → Deploy Hooks** → crear uno para `main` y programar una visita diaria a ese link en [cron-job.org](https://cron-job.org) (gratis, método POST).
+
+Para usarlo:
 1. **Google Merchant Center** (merchants.google.com) → Productos → Agregar productos → **Archivo de una URL** → pegar el link de Google y elegir que lo revise todos los días.
 2. **Meta Commerce Manager** (business.facebook.com/commerce) → Catálogo → Fuentes de datos → **Feed programado** → pegar el link de Meta.
 
@@ -194,8 +196,7 @@ js/data.js          Conexión con la base de datos / modo demo
 js/main.js          Lógica de la página
 js/admin.js         Lógica del panel
 supabase/schema.sql Script de la base de datos
-scripts/build.mjs   Preparación al publicar (dominio, sitemap, datos para Google, versión de CSS/JS)
-api/catalogo.js     Catálogo para Google y Meta (función de Vercel)
+scripts/build.mjs   Preparación al publicar (dominio, sitemap, datos para Google, versión de CSS/JS, catálogo Google/Meta)
 vercel.json         Configuración de Vercel (usa scripts/build.mjs, publica dist/)
 robots.txt          Reglas para buscadores (con el dominio que pone build.mjs)
 sitemap.xml         Mapa del sitio para Google

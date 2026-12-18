@@ -50,16 +50,15 @@
           "value": "public, max-age=0, must-revalidate"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/catalogo-google.tsv",
-      "destination": "/api/catalogo?formato=google"
     },
     {
-      "source": "/catalogo-meta.csv",
-      "destination": "/api/catalogo?formato=meta"
+      "source": "/catalogo-(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
     }
   ]
 }
