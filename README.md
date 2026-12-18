@@ -59,6 +59,7 @@ Correrlos **en este orden**. Todos se pueden volver a correr sin perder datos.
 | 2 | `supabase/mejoras-base.sql` | Ajustes de la tienda desde el panel, lista de administradores, historial de pedidos |
 | 3 | `supabase/avisos-email.sql` | Avisos y recordatorios de pedidos por email (ver “Avisos por email”) |
 | 4 | `supabase/caja.sql` | Caja: ventas en el mostrador, cobros, compras, costos y resumen |
+| 5 | `supabase/emails-extra.sql` | Emails al comprador y copia de seguridad semanal por email |
 
 > Regla: primero la base de datos y después la web. Si un cambio necesita SQL nuevo, correlo antes de publicar.
 
@@ -112,6 +113,9 @@ Al dueño le llega un **email cuando entra un pedido**, un **recordatorio** si u
    select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_CLAVE_NUEVA');
    ```
 4. **Panel → Pedidos → ✉️ Avisos por email**: cargar el email, el horario del local y los días cerrados → **Guardar** → **Enviar email de prueba**.
+5. (Opcional) Correr `supabase/emails-extra.sql` para sumar:
+   - **Emails al comprador** cuando su pedido se recibe, confirma, está listo, se entrega o se cancela (con link a “Tu pedido” y datos de transferencia). Se activa en la misma ventana. **Requiere dominio verificado en Resend.**
+   - **Copia de seguridad semanal** (lunes 8:15) con `productos.csv`, `pedidos.csv` y `caja-ventas.csv`, que se abren con Excel. Botón **“Enviar copia ahora”** para probarla.
 
 > Mientras no haya **dominio propio verificado en Resend**, solo se puede enviar desde `onboarding@resend.dev` y **al mismo email de la cuenta de Resend**. Con el dominio verificado se puede cambiar el remitente (por ej. `pedidos@dominio.com`) y sumar más destinatarios o emails al comprador.
 

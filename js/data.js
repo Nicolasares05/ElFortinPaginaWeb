@@ -819,6 +819,7 @@
     },
     async saveNotifySettings(v) {
       const row = { owner_email: v.owner_email, open_hour: v.open_hour, close_hour: v.close_hour, closed_days: v.closed_days, site_url: v.site_url };
+      if (v.extra) Object.assign(row, { from_email: v.from_email || "El Fortín <onboarding@resend.dev>", buyer_emails: !!v.buyer_emails, backup_enabled: !!v.backup_enabled });
       if (isDemo) {
         try { localStorage.setItem("fortin_demo_notify", JSON.stringify(row)); } catch (e) { /* ignorar */ }
         return row;
@@ -826,6 +827,12 @@
       const { error } = await sb.from("notify_settings").update(row).eq("id", 1);
       if (error) throw error;
       return row;
+    },
+    async sendBackupNow() {
+      if (isDemo) throw new Error("En modo demo no se envían emails.");
+      const { data, error } = await sb.rpc("send_backup_now");
+      if (error) throw new Error(/send_backup_now|schema cache/i.test(error.message) ? "Falta instalar supabase/emails-extra.sql en Supabase." : error.message);
+      return data;
     },
     async notifyStatus() {
       if (isDemo) return { has_key: false, demo: true };

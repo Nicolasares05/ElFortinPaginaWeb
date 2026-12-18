@@ -529,6 +529,14 @@
         <div class="days__opts" id="mailDays"></div>
       </fieldset>
       <p class="muted mail-help">Los avisos de pedido nuevo llegan siempre. Los recordatorios (2 h y 24 h sin confirmar) y el resumen diario solo dentro del horario.</p>
+      <div class="mail-extra" id="mailExtra">
+        <label>Remitente<input name="from_email" maxlength="120" placeholder="El Fortín <onboarding@resend.dev>" /></label>
+        <p class="muted mail-help">Con dominio verificado en Resend podés poner, por ejemplo, <b>El Fortín &lt;pedidos@tudominio.com&gt;</b>.</p>
+        <label class="toggle"><input type="checkbox" name="buyer_emails" /><span></span> Mandar emails a los compradores <small>(pedido recibido, confirmado, listo, entregado o cancelado)</small></label>
+        <p class="muted mail-help">⚠️ Activalo solo con dominio propio verificado en Resend: sin dominio, Resend no deja escribirle a otros emails.</p>
+        <label class="toggle"><input type="checkbox" name="backup_enabled" checked /><span></span> Copia de seguridad por email todos los lunes 8:15 <small>(productos, pedidos y caja en planillas)</small></label>
+        <div class="mail-backup"><button type="button" class="btn btn--outline btn--sm" id="backupNow">💾 Enviar copia ahora</button><span class="muted" id="backupLast"></span></div>
+      </div>
       <p class="form-error" id="mailError" role="alert"></p>
       <div class="bulk__btns">
         <button type="button" class="btn btn--outline" id="mailTest">Enviar email de prueba</button>

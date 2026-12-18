@@ -1359,6 +1359,15 @@
       return;
     }
     mfm.owner_email.value = cfgN.owner_email || "";
+    const hasExtra = API.isDemo || "buyer_emails" in cfgN;
+    $("#mailExtra").hidden = !hasExtra;
+    mfm.dataset.extra = hasExtra ? "1" : "";
+    if (hasExtra) {
+      mfm.from_email.value = cfgN.from_email || "";
+      mfm.buyer_emails.checked = !!cfgN.buyer_emails;
+      mfm.backup_enabled.checked = cfgN.backup_enabled !== false;
+      $("#backupLast").textContent = cfgN.last_backup ? `Última copia: ${new Date(cfgN.last_backup).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "Todavía no se mandó ninguna copia.";
+    }
     mfm.open_hour.value = cfgN.open_hour ?? 9;
     mfm.close_hour.value = cfgN.close_hour ?? 20;
     const closed = cfgN.closed_days || [0];
@@ -1380,6 +1389,8 @@
       owner_email: emails.join(", "), open_hour: open, close_hour: close,
       closed_days: [...$("#mailDays").querySelectorAll("input:checked")].map((i) => Number(i.value)),
       site_url: location.origin + location.pathname.replace(/[^/]*$/, ""),
+      extra: !!mfm.dataset.extra, from_email: mfm.from_email.value.trim(),
+      buyer_emails: mfm.buyer_emails.checked, backup_enabled: mfm.backup_enabled.checked,
     };
   }
   mfm.addEventListener("submit", async (e) => {
@@ -1415,6 +1426,22 @@
     } catch (err) {
       $("#mailError").textContent = errMsg(err);
     } finally { btn.disabled = false; }
+  });
+  $("#backupNow").addEventListener("click", async () => {
+    $("#mailError").textContent = "";
+    const btn = $("#backupNow"); btn.disabled = true;
+    try {
+      await API.saveNotifySettings(mailValues());
+      const id = await API.sendBackupNow();
+      mailStatus("Enviando copia de seguridad...", "");
+      let r = null;
+      for (let k = 0; k < 10 && !(r && r.done); k++) { await new Promise((res) => setTimeout(res, 1500)); r = await API.testEmailResult(id).catch(() => null); }
+      if (r && r.done && r.status >= 200 && r.status < 300) mailStatus(`✅ Copia enviada a <b>${esc(mfm.owner_email.value)}</b> con las planillas adjuntas.`, "is-ok");
+      else if (r && r.done) { let m = r.body || ""; try { m = JSON.parse(r.body).message || m; } catch (e2) { /* texto */ } mailStatus(`❌ Resend no la envió (código ${r.status}): ${esc(m)}`, "is-err"); }
+      else mailStatus("La copia quedó en la cola. Si en unos minutos no llega, revisá la clave de Resend.", "is-warn");
+      $("#backupLast").textContent = `Última copia: ahora`;
+    } catch (err) { $("#mailError").textContent = errMsg(err); }
+    finally { btn.disabled = false; }
   });
   $("#mailBtn").addEventListener("click", openMail);
   mailModal.addEventListener("click", (e) => { if (e.target.closest("[data-mailclose]")) closeMail(); });

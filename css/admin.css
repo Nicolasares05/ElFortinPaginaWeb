@@ -354,3 +354,5 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
   .kpis { grid-template-columns: 1fr; }
 }
 .kpi .neg { color: var(--danger); font-weight: 700; }
+.mail-extra { display: grid; gap: .8rem; border-top: 1px solid var(--line); padding-top: .9rem; }
+.mail-backup { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-size: .85rem; }
