@@ -31,6 +31,13 @@
   }
   async function showApp(session) {
     $("#loginView").hidden = true;
+    if (!(await API.isAdmin())) {
+      $("#appView").hidden = true;
+      $("#deniedView").hidden = false;
+      $("#deniedText").textContent = `El email ${session.user?.email || ""} no está autorizado para usar el panel. Pedile al administrador que lo agregue en Ajustes.`;
+      return;
+    }
+    $("#deniedView").hidden = true;
     $("#appView").hidden = false;
     $("#userEmail").textContent = session.user?.email || "";
     await refresh();
@@ -143,6 +150,7 @@
         </div>
         <span class="row__price">${priceCell(p)}</span>
         <div class="row__actions">
+          <button class="icon-btn" data-act="link" title="Copiar link del producto" aria-label="Copiar link de ${esc(p.name)}">🔗</button>
           <button class="icon-btn" data-act="edit" title="Editar" aria-label="Editar ${esc(p.name)}">✏️</button>
           <button class="icon-btn icon-btn--danger" data-act="del" title="Eliminar" aria-label="Eliminar ${esc(p.name)}">🗑️</button>
         </div>
@@ -159,6 +167,10 @@
     const p = known.get(btn.closest(".row").dataset.id);
     if (!p) return;
     if (btn.dataset.act === "edit") openEditor(p);
+    if (btn.dataset.act === "link") {
+      const url = new URL(`index.html?p=${encodeURIComponent(p.id)}`, location.href).href;
+      navigator.clipboard.writeText(url).then(() => toast("🔗 Link del producto copiado"), () => window.prompt("Copiá el link del producto:", url));
+    }
     if (btn.dataset.act === "del") askDelete(p);
   });
 
@@ -689,7 +701,9 @@
     });
     $("#tabProducts").hidden = tab !== "products";
     $("#tabOrders").hidden = tab !== "orders";
+    $("#tabSettings").hidden = tab !== "settings";
     if (tab === "orders") loadOrders(true);
+    if (tab === "settings") loadSettingsTab();
   }
   document.querySelectorAll(".a-tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
 
@@ -760,7 +774,8 @@
             <li class="o-total"><span>Total</span><b>${price(o.total)}${o.has_unpriced ? " + a consultar" : ""}</b></li>
           </ul>
         </div>
-        ${actions ? `<footer class="o-card__actions">${actions}</footer>` : ""}
+        <footer class="o-card__actions">${actions}<button class="btn btn--sm btn--ghost-dark" data-ohist>🕘 Historial</button></footer>
+        <div class="o-hist" hidden></div>
       </article>`;
   }
 
@@ -792,7 +807,21 @@
     $("#oFilter").value = b.dataset.ofilter; loadOrders(true);
   }));
 
-  $("#oList").addEventListener("click", (e) => {
+  const EVENT_LABEL = { new: "Pedido recibido", confirmed: "Venta confirmada (stock descontado)", ready: "Listo para retirar / enviar",
+    delivered: "Entregado", cancelled: "Cancelado", paid: "Marcado como pagado", unpaid: "Marcado como no pagado" };
+  $("#oList").addEventListener("click", async (e) => {
+    const hb = e.target.closest("[data-ohist]");
+    if (hb) {
+      const cardEl = hb.closest(".o-card"), box = $(".o-hist", cardEl);
+      if (!box.hidden) { box.hidden = true; return; }
+      const o = ostate.items.find((x) => String(x.id) === cardEl.dataset.oid);
+      box.hidden = false;
+      box.innerHTML = `<span class="muted">Cargando...</span>`;
+      const ev = o ? await API.orderEvents(o) : [];
+      box.innerHTML = ev.length ? `<ol>${ev.map((x) => `<li><b>${esc(EVENT_LABEL[x.event] || x.event)}</b> · ${new Date(x.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${x.actor ? ` <span class="muted">por ${esc(x.actor)}</span>` : ""}</li>`).join("")}</ol>`
+        : `<span class="muted">Sin historial todavía.</span>`;
+      return;
+    }
     const b = e.target.closest("[data-oact]");
     if (!b) return;
     const o = ostate.items.find((x) => String(x.id) === b.closest(".o-card").dataset.oid);
@@ -864,6 +893,113 @@
     clearInterval(watchTimer);
     watchTimer = setInterval(refreshCounts, 45000);
   }
+  // ---------- Ajustes de la tienda ----------
+  const sf = $("#setForm");
+  const fmtPhone = (n) => {
+    const d = String(n || "").replace(/^549/, "");
+    return d.length === 10 ? `${d.slice(0, 2)} ${d.slice(2, 6)}-${d.slice(6)}` : d;
+  };
+  async function loadSettingsTab() {
+    $("#setError").textContent = "";
+    let s = null;
+    try { s = await API.getStoreSettings(); } catch (e) { s = null; }
+    $("#setWarn").hidden = !!(s || API.isDemo);
+    $("#setWarn").innerHTML = "⚠️ Falta instalar las mejoras en Supabase: corré <b>supabase/mejoras-base.sql</b> en el SQL Editor. Mientras tanto se usan los datos de <code>js/config.js</code>.";
+    const cfg = window.FORTIN_CONFIG, b = cfg.business, t = cfg.transfer || {};
+    s = s || {};
+    const prints = Array.isArray(s.print_whatsapps) && s.print_whatsapps.length ? s.print_whatsapps : (b.printWhatsapps || []);
+    sf.whatsapp.value = fmtPhone(s.whatsapp || (b.whatsapp !== "5491100000000" ? b.whatsapp : ""));
+    sf.print1.value = prints[0] ? prints[0].label : "";
+    sf.print2.value = prints[1] ? prints[1].label : "";
+    sf.transfer_alias.value = s.transfer_alias ?? t.alias ?? "";
+    sf.transfer_cbu.value = s.transfer_cbu ?? t.cbu ?? "";
+    sf.transfer_holder.value = s.transfer_holder ?? t.holder ?? "";
+    sf.transfer_bank.value = s.transfer_bank ?? t.bank ?? "";
+    sf.address.value = s.address ?? b.address ?? "";
+    sf.hours.value = s.hours ?? b.hours ?? "";
+    sf.maps_url.value = s.maps_url ?? "";
+    sf.shipping_enabled.checked = s.shipping_enabled !== false;
+    sf.shipping_note.value = s.shipping_note ?? "";
+    sf.instagram.value = s.instagram ?? "";
+    sf.facebook.value = s.facebook ?? "";
+    loadAdmins();
+  }
+  sf.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("#setError");
+    err.textContent = "";
+    const phone = (v) => { const n = waNumber(v); return n && n.length >= 12 ? n : null; };
+    const wa = sf.whatsapp.value.trim();
+    if (wa && !phone(wa)) { err.textContent = "El WhatsApp de consultas no parece válido (poné código de área)."; sf.whatsapp.focus(); return; }
+    const prints = [sf.print1.value, sf.print2.value].map((v) => v.trim()).filter(Boolean);
+    const badPrint = prints.find((v) => !phone(v));
+    if (badPrint) { err.textContent = `El WhatsApp de impresiones "${badPrint}" no parece válido.`; return; }
+    const cbu = sf.transfer_cbu.value.replace(/\s/g, "");
+    if (cbu && !/^\d{22}$/.test(cbu)) { err.textContent = "El CBU / CVU tiene que tener 22 números."; sf.transfer_cbu.focus(); return; }
+    const url = (el) => { const v = el.value.trim(); if (v && !/^https?:\/\//i.test(v)) throw new Error(`El link "${v}" tiene que empezar con https://`); return v || null; };
+    let row;
+    try {
+      row = {
+        whatsapp: wa ? phone(wa) : null,
+        print_whatsapps: prints.map((v) => ({ label: fmtPhone(phone(v)), number: phone(v) })),
+        transfer_alias: sf.transfer_alias.value.trim() || null, transfer_cbu: cbu || null,
+        transfer_holder: sf.transfer_holder.value.trim() || null, transfer_bank: sf.transfer_bank.value.trim() || null,
+        address: sf.address.value.trim() || null, hours: sf.hours.value.trim() || null, maps_url: url(sf.maps_url),
+        shipping_enabled: sf.shipping_enabled.checked, shipping_note: sf.shipping_note.value.trim() || null,
+        instagram: url(sf.instagram), facebook: url(sf.facebook),
+      };
+    } catch (e2) { err.textContent = e2.message; return; }
+    const btn = $("#setSave");
+    btn.disabled = true;
+    try {
+      await API.saveStoreSettings(row);
+      toast("Ajustes guardados ✔ Ya se ven en la página.");
+    } catch (e3) { err.textContent = errMsg(e3); }
+    finally { btn.disabled = false; }
+  });
+
+  // ---------- Administradores ----------
+  let admins = [];
+  const myEmail = () => ($("#userEmail").textContent || "").trim().toLowerCase();
+  function renderAdmins() {
+    $("#admList").innerHTML = admins.length
+      ? admins.map((e) => `<span class="bl-chip ${e === myEmail() ? "is-me" : ""}">${esc(e)}${e === myEmail() ? " <small>(vos)</small>" : ` <button type="button" data-adel="${esc(e)}" aria-label="Quitar ${esc(e)}">✕</button>`}</span>`).join("")
+      : `<span class="muted">Todavía no hay emails en la lista: entra cualquier usuario de Supabase.</span>`;
+  }
+  async function loadAdmins() {
+    $("#admError").textContent = "";
+    try { admins = await API.listAdmins(); } catch (e) { admins = []; $("#admError").textContent = errMsg(e); }
+    renderAdmins();
+  }
+  $("#admAdd").addEventListener("click", () => {
+    const f = $("#admForm"), v = f.email.value.trim().toLowerCase();
+    $("#admError").textContent = "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { $("#admError").textContent = "Escribí un email válido."; return; }
+    if (!admins.includes(v)) admins.push(v);
+    f.email.value = "";
+    renderAdmins();
+  });
+  $("#admForm").email.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#admAdd").click(); } });
+  $("#admList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-adel]");
+    if (!b) return;
+    admins = admins.filter((x) => x !== b.dataset.adel);
+    renderAdmins();
+  });
+  $("#admForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("#admSave");
+    btn.disabled = true;
+    try {
+      admins = await API.setAdmins(admins);
+      renderAdmins();
+      toast("Administradores guardados ✔");
+    } catch (err) { $("#admError").textContent = errMsg(err); }
+    finally { btn.disabled = false; }
+  });
+
+  $("#deniedOut").addEventListener("click", async () => { await API.signOut(); $("#deniedView").hidden = true; showLogin(); });
+
   // ---------- Avisos por email ----------
   const mailModal = $("#mailModal"), mfm = $("#mailForm");
   const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];

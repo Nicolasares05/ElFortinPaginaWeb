@@ -283,11 +283,12 @@
             <p>Fotocopias, impresiones, anillados y demás trabajos del centro de copiado.</p>
             <div class="c-card__btns" data-print-buttons="block"></div>
           </div>
-          <div class="c-card reveal">
+          <div class="c-card reveal" id="localCard">
             <div class="c-card__ico"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg></div>
             <h3>Nuestro local</h3>
             <p><b data-bind="address"></b></p>
             <p class="muted"><span data-bind="hours"></span></p>
+            <a class="btn btn--outline btn--block" id="mapsBtn" target="_blank" rel="noopener" hidden>📍 Cómo llegar</a>
           </div>
         </div>
       </div>
@@ -351,9 +352,12 @@
           <button class="btn btn--accent" id="mAdd"><svg class="ico" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Agregar al carrito</button>
         </div>
         <p class="modal__out" id="mOut" hidden>Este producto no tiene stock por ahora.</p>
-        <a class="btn btn--outline btn--block" id="mWa" target="_blank" rel="noopener">
-          <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Consultar por WhatsApp
-        </a>
+        <div class="modal__links">
+          <a class="btn btn--outline" id="mWa" target="_blank" rel="noopener">
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Consultar por WhatsApp
+          </a>
+          <button type="button" class="btn btn--outline" id="mShare" aria-label="Compartir este producto">🔗 Compartir</button>
+        </div>
       </div>
     </div>
   </div>
@@ -380,8 +384,8 @@
           <legend>¿Cómo lo recibís?</legend>
           <label class="opt"><input type="radio" name="delivery" value="pickup" checked />
             <span><b>🏪 Retiro en el local</b><small data-bind="address"></small></span></label>
-          <label class="opt"><input type="radio" name="delivery" value="shipping" />
-            <span><b>🛵 Envío a coordinar</b><small>El costo y el horario los coordinamos con vos</small></span></label>
+          <label class="opt" id="shippingOpt"><input type="radio" name="delivery" value="shipping" />
+            <span><b>🛵 Envío a coordinar</b><small id="shippingNote">El costo y el horario los coordinamos con vos</small></span></label>
         </fieldset>
         <label id="addressWrap" hidden>Dirección de entrega *<input name="address" autocomplete="street-address" maxlength="200" placeholder="Calle, número, piso, localidad" /></label>
 

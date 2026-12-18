@@ -57,8 +57,10 @@
     const [title, sub] = headline(o);
     const pickup = o.delivery_method === "pickup";
     const idx = STEPS.findIndex((s) => s.key === o.status);
+    const when = { new: o.created_at, confirmed: o.confirmed_at, ready: o.ready_at, delivered: o.delivered_at };
+    const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
     const steps = o.status === "cancelled" ? "" : `<ol class="steps-bar">${STEPS.map((s, k) =>
-      `<li class="${k < idx ? "done" : k === idx ? "now" : ""}"><span>${k < idx ? "✓" : k + 1}</span>${esc(s.key === "ready" && !pickup ? "Listo para enviar" : s.key === "ready" ? "Listo para retirar" : s.label)}</li>`).join("")}</ol>`;
+      `<li class="${k < idx ? "done" : k === idx ? "now" : ""}"><span>${k < idx ? "✓" : k + 1}</span>${esc(s.key === "ready" && !pickup ? "Listo para enviar" : s.key === "ready" ? "Listo para retirar" : s.label)}${k <= idx && when[s.key] ? `<small>${fmtWhen(when[s.key])}</small>` : ""}</li>`).join("")}</ol>`;
 
     const items = (o.items || []).map((i) => `
       <li><span>${i.quantity} × ${esc(i.name)}</span><b>${hasPrice(i.subtotal) ? price(i.subtotal) : "A consultar"}</b></li>`).join("");
@@ -69,7 +71,9 @@
       if (o.payment_method === "transfer" && !o.paid) next += transferBox(o);
       if (o.paid) next += `<div class="next next--ok"><h3>💚 Pago recibido</h3><p>¡Gracias! Ya registramos tu pago.</p></div>`;
       next += pickup
-        ? `<div class="next"><h3>🏪 Dónde retirar</h3><p><b>${esc(cfg.business.address)}</b><br><span class="muted">${esc(cfg.business.hours)}</span></p>
+        ? `<div class="next"><h3>🏪 Dónde retirar</h3><p>${cfg.business.address
+            ? `<b>${esc(cfg.business.address)}</b>${cfg.business.hours ? `<br><span class="muted">${esc(cfg.business.hours)}</span>` : ""}${/^https?:\/\//.test(cfg.business.mapsUrl || "") ? `<br><a href="${esc(cfg.business.mapsUrl)}" target="_blank" rel="noopener">📍 Cómo llegar</a>` : ""}`
+            : "Te pasamos la dirección y el horario por WhatsApp."}</p>
            ${o.status === "ready" ? "" : `<p class="muted">Esperá a que el pedido figure como <b>Listo para retirar</b> antes de pasar.</p>`}</div>`
         : `<div class="next"><h3>🛵 Envío</h3><p>Te vamos a contactar al WhatsApp que dejaste para coordinar el costo y el horario del envío.</p></div>`;
     }
@@ -123,6 +127,6 @@
     setTimeout(() => { b.textContent = "Copiar"; }, 1800);
   });
 
-  load(true);
+  API.loadSettings().finally(() => load(true));
   setInterval(() => { if (!document.hidden) load(false); }, 60000);
 })();

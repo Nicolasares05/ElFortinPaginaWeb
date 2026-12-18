@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,5 +87,19 @@ function walk(dir) {
 }
 walk(OUT);
 
-console.log(`✔ Página lista en dist/ para ${SITE}`);
+// Versión de cada CSS/JS en los HTML (ej: css/styles.css?v=3f9a1c2b), así nunca se ve una versión vieja en caché
+const hashOf = (f) => crypto.createHash("sha1").update(fs.readFileSync(path.join(OUT, f))).digest("hex").slice(0, 10);
+let versioned = 0;
+for (const html of fs.readdirSync(OUT).filter((f) => f.endsWith(".html"))) {
+  const p = path.join(OUT, html);
+  const src = fs.readFileSync(p, "utf8");
+  const out = src.replace(/(href|src)="((?:css|js)\/[\w.-]+\.(?:css|js))"/g, (m, attr, file) => {
+    if (!fs.existsSync(path.join(OUT, file))) return m;
+    versioned++;
+    return `${attr}="${file}?v=${hashOf(file)}"`;
+  });
+  if (out !== src) fs.writeFileSync(p, out);
+}
+
+console.log(`✔ Página lista en dist/ para ${SITE} (${versioned} archivos con versión)`);
 console.log(`  Google: ${ld.address ? "con" : "sin"} dirección, ${ld.openingHours ? "con" : "sin"} horarios, ${ld.telephone ? "con" : "sin"} teléfono`);

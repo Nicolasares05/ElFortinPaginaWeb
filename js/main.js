@@ -8,23 +8,38 @@
   const PAGE = 24;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---------- Datos del negocio en el HTML ----------
-  $$("[data-bind]").forEach((el) => { el.textContent = cfg.business[el.dataset.bind] || ""; });
-  $$("[data-bind-href]").forEach((el) => { el.href = cfg.business[el.dataset.bindHref] || "#"; });
-  $$("[data-wa]").forEach((el) => { el.href = waLink(el.dataset.wa); });
-  $("#year").textContent = new Date().getFullYear();
-
+  // ---------- Datos del negocio en el HTML (vienen del panel → Ajustes) ----------
   const PRINT_MSG = "Hola El Fortín! Quería consultar por impresiones / fotocopias / anillados.";
-  $$("[data-print-buttons]").forEach((wrap) => {
-    const size = wrap.dataset.printButtons;
-    wrap.innerHTML = cfg.business.printWhatsapps.map((w) => `
-      <a class="btn btn--wa ${size === "sm" ? "btn--sm" : ""} ${size === "block" ? "btn--block" : ""}"
-         href="${esc(waLink(PRINT_MSG, w.number))}" target="_blank" rel="noopener">
-        <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> ${esc(w.label)}
-      </a>`).join("");
-  });
-  $("#footerPrint").innerHTML = "Impresiones: " + cfg.business.printWhatsapps
-    .map((w) => `<a href="${esc(waLink(PRINT_MSG, w.number))}" target="_blank" rel="noopener">${esc(w.label)}</a>`).join(" · ");
+  const isLink = (u) => /^https?:\/\/[^/]+\/.+/.test(u || "");
+  function applyBusiness() {
+    const b = cfg.business;
+    $$("[data-bind]").forEach((el) => { el.textContent = b[el.dataset.bind] || ""; });
+    $$("[data-bind-href]").forEach((el) => {
+      const u = b[el.dataset.bindHref];
+      el.hidden = !isLink(u);
+      if (isLink(u)) el.href = u;
+    });
+    $$("[data-wa]").forEach((el) => { el.href = waLink(el.dataset.wa); });
+    const prints = b.printWhatsapps || [];
+    $$("[data-print-buttons]").forEach((wrap) => {
+      const size = wrap.dataset.printButtons;
+      wrap.innerHTML = prints.map((w) => `
+        <a class="btn btn--wa ${size === "sm" ? "btn--sm" : ""} ${size === "block" ? "btn--block" : ""}"
+           href="${esc(waLink(PRINT_MSG, w.number))}" target="_blank" rel="noopener">
+          <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> ${esc(w.label)}
+        </a>`).join("");
+    });
+    $("#footerPrint").innerHTML = prints.length ? "Impresiones: " + prints
+      .map((w) => `<a href="${esc(waLink(PRINT_MSG, w.number))}" target="_blank" rel="noopener">${esc(w.label)}</a>`).join(" · ") : "";
+    $("#localCard").hidden = !b.address;
+    $("#mapsBtn").hidden = !isLink(b.mapsUrl);
+    if (isLink(b.mapsUrl)) $("#mapsBtn").href = b.mapsUrl;
+    $("#shippingOpt").hidden = cfg.shippingEnabled === false;
+    if (cfg.shippingNote) $("#shippingNote").textContent = cfg.shippingNote;
+  }
+  applyBusiness();
+  API.loadSettings().then(applyBusiness);
+  $("#year").textContent = new Date().getFullYear();
 
   // ---------- Toasts ----------
   function toast(msg) {
@@ -294,7 +309,8 @@
     $("#mQty").max = maxQty(p);
     $("#mBuy").hidden = out;
     $("#mOut").hidden = !out;
-    $("#mWa").href = waLink(`Hola El Fortín! Quería consultar por "${p.name}"${hasPrice(effPrice(p)) ? ` (${price(effPrice(p))})` : ""}.`);
+    $("#mWa").href = waLink(`Hola El Fortín! Quería consultar por "${p.name}"${hasPrice(effPrice(p)) ? ` (${price(effPrice(p))})` : ""}. ${productUrl(p)}`);
+    try { history.replaceState(null, "", productUrl(p)); } catch (e) { /* ignorar */ }
     modal.hidden = false;
     document.body.classList.add("no-scroll");
     $(".modal__close", modal).focus();
@@ -303,6 +319,7 @@
     modal.hidden = true;
     document.body.classList.remove("no-scroll");
     if (lastFocus) lastFocus.focus();
+    if (/[?&]p=/.test(location.search)) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* ignorar */ } }
   }
   modal.addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) closeModal();
@@ -524,8 +541,33 @@
     else if (!cartModal.hidden) closeCart();
   });
 
+  // ---------- Link directo a un producto (?p=ID) y compartir ----------
+  function productUrl(p) { return `${location.origin}${location.pathname}?p=${encodeURIComponent(p.id)}`; }
+  $("#mShare").addEventListener("click", async () => {
+    if (!current) return;
+    const url = productUrl(current);
+    try {
+      if (navigator.share) { await navigator.share({ title: current.name, text: `${current.name} · El Fortín`, url }); return; }
+      await navigator.clipboard.writeText(url);
+      toast("🔗 Link copiado. Pegalo donde quieras compartirlo.");
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      window.prompt("Copiá el link del producto:", url);
+    }
+  });
+  async function openFromUrl() {
+    const id = new URLSearchParams(location.search).get("p");
+    if (!id) return;
+    try {
+      const [p] = await API.getProductsByIds([id]);
+      if (p) { remember([p]); openModal(p); }
+      else toast("Ese producto ya no está en la tienda.");
+    } catch (e) { /* ignorar */ }
+  }
+
   // ---------- Inicio ----------
   renderCartCount();
+  openFromUrl();
   loadPromos();
   const h = location.hash.slice(1);
   setSection(SECTIONS[h] ? h : "libreria", !!SECTIONS[h]);

@@ -13,6 +13,28 @@
 create extension if not exists pg_net with schema extensions;   -- enviar pedidos HTTP (a Resend)
 create extension if not exists pg_cron with schema pg_catalog;  -- tareas programadas (recordatorios)
 
+-- ---------- 1) Administradores ----------
+create table if not exists public.admin_users (
+  email      text primary key check (email = lower(email) and email like '%@%'),
+  created_at timestamptz not null default now()
+);
+alter table public.admin_users enable row level security;
+revoke all on public.admin_users from anon, authenticated;
+
+-- ¿El usuario logueado es administrador?
+-- Mientras la lista esté vacía, cualquier usuario logueado lo es (así no te quedás afuera
+-- al instalar esto). Apenas cargues el primer email en Ajustes, solo entran los de la lista.
+create or replace function public.es_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and (
+    not exists (select 1 from admin_users)
+    or exists (select 1 from admin_users where email = lower(coalesce(auth.jwt() ->> 'email', '')))
+  )
+$$;
+revoke all on function public.es_admin() from public;
+grant execute on function public.es_admin() to anon, authenticated;
+
+
 -- Configuración de los avisos (una sola fila). Se edita desde el panel → Pedidos → Avisos por email.
 create table if not exists public.notify_settings (
   id           integer primary key default 1 check (id = 1),
@@ -27,7 +49,7 @@ create table if not exists public.notify_settings (
 insert into public.notify_settings (id) values (1) on conflict (id) do nothing;
 alter table public.notify_settings enable row level security;
 drop policy if exists "Admin avisos" on public.notify_settings;
-create policy "Admin avisos" on public.notify_settings for all to authenticated using (true) with check (true);
+create policy "Admin avisos" on public.notify_settings for all to authenticated using (public.es_admin()) with check (public.es_admin());
 grant select, update on public.notify_settings to authenticated;
 revoke all on public.notify_settings from anon;
 
@@ -236,7 +258,7 @@ select cron.schedule('fortin-recordatorios-pedidos', '*/30 * * * *', 'select pub
 create or replace function public.notify_status()
 returns json language plpgsql stable security definer set search_path = public as $$
 begin
-  if auth.uid() is null then raise exception 'No autorizado'; end if;
+  if not public.es_admin() then raise exception 'No autorizado'; end if;
   return json_build_object('has_key', exists (select 1 from vault.decrypted_secrets where name = 'resend_api_key'));
 end $$;
 
@@ -245,7 +267,7 @@ create or replace function public.send_test_email()
 returns bigint language plpgsql security definer set search_path = public as $$
 declare v_id bigint;
 begin
-  if auth.uid() is null then raise exception 'No autorizado'; end if;
+  if not public.es_admin() then raise exception 'No autorizado'; end if;
   if coalesce(array_length(owner_emails(), 1), 0) = 0 then raise exception 'Primero cargá el email que recibe los avisos.'; end if;
   if not exists (select 1 from vault.decrypted_secrets where name = 'resend_api_key') then
     raise exception 'Falta cargar la clave de Resend en Supabase (ver instrucciones).';
@@ -260,7 +282,7 @@ create or replace function public.test_email_result(p_id bigint)
 returns json language plpgsql stable security definer set search_path = public, extensions as $$
 declare r record;
 begin
-  if auth.uid() is null then raise exception 'No autorizado'; end if;
+  if not public.es_admin() then raise exception 'No autorizado'; end if;
   select status_code, content, error_msg into r from net._http_response where id = p_id;
   if not found then return json_build_object('done', false); end if;
   return json_build_object('done', true, 'status', r.status_code, 'body', left(coalesce(r.content, r.error_msg, ''), 500));

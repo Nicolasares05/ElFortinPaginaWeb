@@ -109,6 +109,7 @@
   const DEMO_SESSION = "fortin_demo_session";
   const DEMO_BATCHES = "fortin_demo_batches_v2";
   const DEMO_BRANDS = "fortin_demo_brands_v1";
+  let settingsPromise = null;
   const DEMO_ORDERS = "fortin_demo_orders_v1";
   function ordersLoad() {
     try { return JSON.parse(localStorage.getItem(DEMO_ORDERS)) || []; } catch (e) { return []; }
@@ -338,7 +339,7 @@
       if (!ids.length) return [];
       if (isDemo) return demoLoad().filter((p) => ids.includes(p.id));
       const { data, error } = await sb.from("products")
-        .select("id,section,name,brand,category,price,promo,promo_price,image_url,available,stock").in("id", ids);
+        .select("id,section,name,description,brand,category,price,promo,promo_price,image_url,featured,available,stock,created_at").in("id", ids);
       if (error) throw error;
       return data;
     },
@@ -512,6 +513,89 @@
       const { data, error } = await sb.rpc("admin_order_counts");
       if (error) throw error;
       return data;
+    },
+
+    // --- Ajustes de la tienda (WhatsApp, dirección, transferencias...) ---
+    async getStoreSettings() {
+      if (isDemo) {
+        try { return JSON.parse(localStorage.getItem("fortin_demo_store")) || null; } catch (e) { return null; }
+      }
+      const { data, error } = await sb.from("store_settings").select("*").eq("id", 1).maybeSingle();
+      if (error) return null; // todavía no se instaló mejoras-base.sql
+      return data;
+    },
+    async saveStoreSettings(row) {
+      if (isDemo) {
+        try { localStorage.setItem("fortin_demo_store", JSON.stringify(row)); } catch (e) { /* ignorar */ }
+        settingsPromise = null;
+        return row;
+      }
+      const { error } = await sb.from("store_settings").update({ ...row, updated_at: new Date().toISOString() }).eq("id", 1);
+      if (error) {
+        if (/store_settings|schema cache|does not exist/i.test(error.message)) throw new Error("Falta instalar las mejoras en Supabase: corré supabase/mejoras-base.sql.");
+        throw error;
+      }
+      settingsPromise = null;
+      return row;
+    },
+    /** Trae los ajustes y los aplica sobre FORTIN_CONFIG (business y transfer). */
+    loadSettings() {
+      if (!settingsPromise) {
+        settingsPromise = API.getStoreSettings().catch(() => null).then((s) => {
+          if (s) {
+            const b = cfg.business, t = (cfg.transfer = cfg.transfer || {});
+            const set = (obj, key, v) => { if (v !== null && v !== undefined && String(v).trim() !== "") obj[key] = String(v).trim(); };
+            set(b, "whatsapp", s.whatsapp); set(b, "address", s.address); set(b, "hours", s.hours);
+            set(b, "instagram", s.instagram); set(b, "facebook", s.facebook); set(b, "mapsUrl", s.maps_url);
+            if (Array.isArray(s.print_whatsapps) && s.print_whatsapps.length) b.printWhatsapps = s.print_whatsapps;
+            set(t, "alias", s.transfer_alias); set(t, "cbu", s.transfer_cbu); set(t, "holder", s.transfer_holder); set(t, "bank", s.transfer_bank);
+            cfg.shippingEnabled = s.shipping_enabled !== false;
+            if (s.shipping_note) cfg.shippingNote = s.shipping_note;
+          }
+          return s;
+        });
+      }
+      return settingsPromise;
+    },
+
+    // --- Administradores del panel ---
+    async isAdmin() {
+      if (isDemo) return true;
+      const { data, error } = await sb.rpc("es_admin");
+      if (error) return true; // sin mejoras-base.sql instalado: cualquier usuario logueado
+      return data === true;
+    },
+    async listAdmins() {
+      if (isDemo) { try { return JSON.parse(localStorage.getItem("fortin_demo_admins")) || []; } catch (e) { return []; } }
+      const { data, error } = await sb.rpc("admin_list_admins");
+      if (error) throw new Error(/admin_list_admins|schema cache/i.test(error.message) ? "Falta instalar las mejoras en Supabase: corré supabase/mejoras-base.sql." : error.message);
+      return data || [];
+    },
+    async setAdmins(emails) {
+      if (isDemo) {
+        const clean = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+        try { localStorage.setItem("fortin_demo_admins", JSON.stringify(clean)); } catch (e) { /* ignorar */ }
+        return clean;
+      }
+      const { data, error } = await sb.rpc("admin_set_admins", { p_emails: emails });
+      if (error) throw new Error(error.message);
+      return data || [];
+    },
+
+    /** Historial de un pedido: [{ event, actor, at }] */
+    async orderEvents(order) {
+      if (isDemo) {
+        const ev = [{ event: "new", actor: null, at: order.created_at }];
+        if (order.confirmed_at) ev.push({ event: "confirmed", actor: "demo@elfortin.com", at: order.confirmed_at });
+        if (order.paid_at) ev.push({ event: "paid", actor: "demo@elfortin.com", at: order.paid_at });
+        if (order.ready_at) ev.push({ event: "ready", actor: "demo@elfortin.com", at: order.ready_at });
+        if (order.delivered_at) ev.push({ event: "delivered", actor: "demo@elfortin.com", at: order.delivered_at });
+        if (order.cancelled_at) ev.push({ event: "cancelled", actor: "demo@elfortin.com", at: order.cancelled_at });
+        return ev.sort((a, b) => new Date(a.at) - new Date(b.at));
+      }
+      const { data, error } = await sb.rpc("admin_order_events", { p_id: order.id });
+      if (error) return [];
+      return data || [];
     },
 
     // --- Avisos por email ---

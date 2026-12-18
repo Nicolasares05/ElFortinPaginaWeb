@@ -11,6 +11,11 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
   - **Tienda** separada en **Librería** y **Regalería** → categorías → marcas, con buscador (sin importar tildes) y orden por precio. Carga de a 24 productos con "Ver más": pensada para ~10.000 productos.
   - **Carrito** que se guarda en el navegador; elegís forma de pago y se envía el pedido armado por WhatsApp.
 - **Panel** (`admin.html`): login, alta/edición/borrado de productos con foto, sección, categoría, marca, precio, promo (con precio especial), destacado y stock. La lista carga de a 50 con buscador y filtros.
+- **Ajustes** (pestaña del panel): WhatsApp de consultas y de impresiones, datos para transferencias, dirección, horarios, Google Maps, redes, y activar o desactivar el envío. Se guardan en la base de datos y se ven en la página al instante.
+- **Administradores**: en Ajustes se carga la lista de emails que pueden usar el panel. Con la lista vacía entra cualquier usuario creado en Supabase.
+- **Historial de pedidos**: cada pedido guarda quién lo confirmó, marcó pagado, listo o entregado, y cuándo. El comprador ve la fecha de cada paso en “Tu pedido”.
+- **Link directo a un producto**: `?p=ID`. Botón “Compartir” en la ficha del producto y “🔗” en el panel para copiarlo.
+- **Caché**: al publicar, `scripts/build.mjs` le pone una versión a cada CSS/JS, así nadie ve una versión vieja.
 - **Agregar marca**: botón *“+ Agregar marca”* en el panel. Se cargan las marcas por sección y categoría (ej: Librería › Biromes › BIC), se ven agrupadas con cuántos productos tiene cada una y se pueden quitar. Al crear un producto aparecen como sugerencia.
 - **Descargar Excel**: botón *“⬇ Descargar Excel”* en el panel. Baja un `.xlsx` con todos los productos (hoja *Productos*) y las marcas (hoja *Marcas*). Sirve como copia de seguridad: el plan gratis de Supabase no tiene backups descargables.
 - **Pedidos** (pestaña *Pedidos* del panel): cada compra entra como *Nuevo*. **Confirmar venta** descuenta el stock (todo o nada; si no alcanza, avisa qué falta). Después: *Marcar pagado*, *Listo para retirar/enviar*, *Entregado*. **Cancelar** una venta confirmada devuelve el stock. Contador en rojo, resaltado de pedidos con más de 2 h / 24 h sin confirmar, y aviso con sonido y notificación cuando entra uno (con el panel abierto).
@@ -38,6 +43,18 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
 - [ ] Dominio.
 
 ---
+
+## Archivos SQL (Supabase → SQL Editor → pegar → Run)
+
+Correrlos **en este orden**. Todos se pueden volver a correr sin perder datos.
+
+| # | Archivo | Qué agrega |
+|---|---|---|
+| 1 | `supabase/schema.sql` | Productos, marcas, búsqueda, aumentos de precios, pedidos y stock |
+| 2 | `supabase/mejoras-base.sql` | Ajustes de la tienda desde el panel, lista de administradores, historial de pedidos |
+| 3 | `supabase/avisos-email.sql` | Avisos y recordatorios de pedidos por email (ver “Avisos por email”) |
+
+> Regla: primero la base de datos y después la web. Si un cambio necesita SQL nuevo, correlo antes de publicar.
 
 ## 0. Probarlo ya (modo demo)
 

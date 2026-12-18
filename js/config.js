@@ -27,8 +27,10 @@ window.FORTIN_CONFIG = {
       { label: "11 3238-3494", number: "5491132383494" },
     ],
 
-    address: "Av. Siempre Viva 123, Buenos Aires", // ⚠️ PENDIENTE (texto que se ve en la página)
-    hours: "Lunes a Sábado · 9 a 20 hs",           // ⚠️ PENDIENTE
+    // Dirección, horarios, redes, WhatsApp y datos de transferencia se cargan desde
+    // el panel → Ajustes (se guardan en la base de datos). Estos son solo valores de respaldo.
+    address: "",
+    hours: "",
     instagram: "https://instagram.com/",           // ⚠️ PENDIENTE
     facebook: "https://facebook.com/",             // ⚠️ PENDIENTE
   },

@@ -43,6 +43,16 @@
     </form>
   </section>
 
+  <!-- Sin permiso -->
+  <section class="login" id="deniedView" hidden>
+    <div class="login__card card">
+      <img src="img/logo.svg" alt="El Fortín" width="96" height="96" class="login__logo" />
+      <h1>Sin permiso</h1>
+      <p class="muted" id="deniedText">Tu email no está autorizado para usar el panel.</p>
+      <button class="btn btn--outline btn--block" id="deniedOut">Salir</button>
+    </div>
+  </section>
+
   <!-- Panel -->
   <div id="appView" hidden>
     <header class="a-header">
@@ -63,6 +73,7 @@
       <nav class="a-tabs" role="tablist" aria-label="Secciones del panel">
         <button class="a-tab is-active" role="tab" aria-selected="true" data-tab="products">📦 Productos</button>
         <button class="a-tab" role="tab" aria-selected="false" data-tab="orders">🧾 Pedidos <span class="a-badge" id="ordersBadge" hidden>0</span></button>
+        <button class="a-tab" role="tab" aria-selected="false" data-tab="settings">⚙️ Ajustes</button>
       </nav>
 
       <section id="tabProducts">
@@ -145,6 +156,73 @@
         <div class="o-list" id="oList"></div>
         <div class="empty" id="oEmpty" hidden><p>No hay pedidos en esta lista.</p></div>
         <div class="more" id="oMoreWrap" hidden><button class="btn btn--outline" id="oMore">Cargar más</button></div>
+      </section>
+
+      <!-- Ajustes -->
+      <section id="tabSettings" hidden>
+        <div class="a-title">
+          <div>
+            <h1>Ajustes de la tienda</h1>
+            <p class="muted">Lo que cambies acá se ve en la página al instante, sin tocar código.</p>
+          </div>
+        </div>
+        <div class="set-warn" id="setWarn" hidden></div>
+        <form class="set-grid form" id="setForm" novalidate>
+          <fieldset class="set-card">
+            <legend>💬 WhatsApp</legend>
+            <label>WhatsApp para consultas de productos<input name="whatsapp" type="tel" inputmode="tel" placeholder="Ej: 11 2345-6789" /></label>
+            <div class="form__row">
+              <label>WhatsApp impresiones 1<input name="print1" type="tel" inputmode="tel" placeholder="Ej: 11 2716-7836" /></label>
+              <label>WhatsApp impresiones 2<input name="print2" type="tel" inputmode="tel" placeholder="Opcional" /></label>
+            </div>
+            <p class="muted set-help">Con código de área, sin el 0 ni el 15 (igual se corrigen solos).</p>
+          </fieldset>
+
+          <fieldset class="set-card">
+            <legend>🏦 Datos para transferencias</legend>
+            <p class="muted set-help">Se muestran al comprador en la página de su pedido.</p>
+            <div class="form__row">
+              <label>Alias<input name="transfer_alias" maxlength="60" placeholder="Ej: elfortin.libreria" autocomplete="off" /></label>
+              <label>CBU / CVU<input name="transfer_cbu" maxlength="30" inputmode="numeric" placeholder="22 números" autocomplete="off" /></label>
+            </div>
+            <div class="form__row">
+              <label>Titular<input name="transfer_holder" maxlength="80" /></label>
+              <label>Banco o billetera<input name="transfer_bank" maxlength="60" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="set-card">
+            <legend>🏪 Local</legend>
+            <label>Dirección<input name="address" maxlength="160" placeholder="Ej: Av. Rivadavia 1234, Caballito" /></label>
+            <label>Horarios<input name="hours" maxlength="120" placeholder="Ej: Lunes a Viernes 9 a 20 hs · Sábados 9 a 13 hs" /></label>
+            <label>Link de Google Maps<input name="maps_url" type="url" maxlength="400" placeholder="https://maps.app.goo.gl/..." /></label>
+          </fieldset>
+
+          <fieldset class="set-card">
+            <legend>🛵 Envíos y redes</legend>
+            <label class="toggle"><input type="checkbox" name="shipping_enabled" checked /><span></span> Ofrecer “Envío a coordinar” en el carrito</label>
+            <label>Texto del envío<input name="shipping_note" maxlength="140" placeholder="El costo y el horario los coordinamos con vos" /></label>
+            <label>Instagram<input name="instagram" type="url" maxlength="200" placeholder="https://instagram.com/elfortin" /></label>
+            <label>Facebook<input name="facebook" type="url" maxlength="200" placeholder="https://facebook.com/elfortin" /></label>
+          </fieldset>
+
+          <div class="set-actions">
+            <p class="form-error" id="setError" role="alert"></p>
+            <button type="submit" class="btn btn--primary" id="setSave">Guardar ajustes</button>
+          </div>
+        </form>
+
+        <form class="set-card form admins" id="admForm" novalidate>
+          <h2>🔐 Quién puede entrar al panel</h2>
+          <p class="muted set-help">Solo estos emails pueden usar el panel (además tienen que tener usuario en Supabase). Si la lista está vacía, entra cualquier usuario creado en Supabase.</p>
+          <div class="adm-list" id="admList"></div>
+          <div class="adm-add">
+            <input name="email" type="email" placeholder="email@ejemplo.com" autocomplete="off" aria-label="Email a agregar" />
+            <button type="button" class="btn btn--outline" id="admAdd">+ Agregar</button>
+          </div>
+          <p class="form-error" id="admError" role="alert"></p>
+          <div class="set-actions"><button type="submit" class="btn btn--primary" id="admSave">Guardar administradores</button></div>
+        </form>
       </section>
     </main>
   </div>

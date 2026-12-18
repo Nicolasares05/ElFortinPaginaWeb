@@ -524,6 +524,7 @@ select {
 .opts { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .opts legend { font-size: .88rem; font-weight: 700; color: var(--ink); margin-bottom: .4rem; padding: 0; }
 .opt { display: block !important; cursor: pointer; position: relative; }
+.opt[hidden] { display: none !important; }
 .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .opt span { display: grid; gap: .1rem; border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .9rem .7rem 2.6rem; transition: all .2s; position: relative; }
 .opt span::before { content: ""; position: absolute; left: .9rem; top: .95rem; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #C3CEE6; background: #fff; }
@@ -535,3 +536,6 @@ select {
 .form-error { color: var(--danger); font-size: .88rem; font-weight: 600; margin: 0; }
 .form-error:empty { display: none; }
 .qty button[disabled] { opacity: .35; cursor: not-allowed; }
+
+.modal__links { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+@media (max-width: 560px) { .modal__links { grid-template-columns: 1fr; } }
