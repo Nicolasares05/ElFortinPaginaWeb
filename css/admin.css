@@ -356,3 +356,25 @@ body.admin { background: var(--blue-50); min-height: 100vh; }
 .kpi .neg { color: var(--danger); font-weight: 700; }
 .mail-extra { display: grid; gap: .8rem; border-top: 1px solid var(--line); padding-top: .9rem; }
 .mail-backup { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-size: .85rem; }
+
+/* Categorías, esperando stock, opiniones */
+.x-modal { place-items: center; padding: 16px; }
+.cat-list { display: grid; gap: .4rem; }
+.cat-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: .5rem; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: .45rem .6rem; background: #fff; }
+.cat-row .ord { display: flex; flex-direction: column; }
+.cat-row .ord button { border: 0; background: none; cursor: pointer; font-size: .8rem; line-height: 1; padding: .15rem .3rem; color: var(--blue-700); }
+.cat-row .ord button:disabled { opacity: .25; cursor: default; }
+.cat-row input { border: 1.5px solid var(--line); border-radius: 10px; padding: .45rem .6rem; font: 600 .92rem var(--font); width: 100%; }
+.cat-row small { color: var(--muted); white-space: nowrap; }
+.w-item { border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; margin-bottom: .6rem; }
+.w-item header { display: flex; justify-content: space-between; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.w-item ul { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .3rem; font-size: .88rem; }
+.w-item li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.r-item { border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; margin-bottom: .6rem; display: grid; gap: .4rem; }
+.r-item.is-pending { border-color: #FDE68A; background: #FFFBEB; }
+.r-item .stars { color: #F5A524; letter-spacing: .06em; }
+.r-item .r-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+.a-tabs { overflow-x: auto; scrollbar-width: none; }
+.a-tabs::-webkit-scrollbar { display: none; }
+.a-tab { flex: none; white-space: nowrap; }
+.c-sub { min-width: 0; }

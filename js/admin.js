@@ -42,6 +42,7 @@
     $("#userEmail").textContent = session.user?.email || "";
     await refresh();
     startOrderWatch();
+    refreshExtraBadges();
   }
 
   $("#loginForm").addEventListener("submit", async (e) => {
@@ -257,6 +258,7 @@
     else if (!$("#bulk").hidden) closeBulk();
     else if (!$("#brandModal").hidden) closeBrands();
     else if (!$("#mailModal").hidden) closeMail();
+    else if ([...document.querySelectorAll(".x-modal")].some((m) => !m.hidden)) closeX();
   });
 
   // Imagen
@@ -1230,6 +1232,111 @@
       if (inp) { inp.classList.add("saved"); setTimeout(() => inp.classList.remove("saved"), 1200); }
     } catch (err) { toast(errMsg(err), "err"); }
   });
+
+  // =========================================================
+  // Extras: categorías, esperando stock, opiniones
+  // =========================================================
+  function openX(id) { $("#" + id).hidden = false; document.body.classList.add("no-scroll"); }
+  function closeX() { document.querySelectorAll(".x-modal").forEach((m) => { m.hidden = true; }); document.body.classList.remove("no-scroll"); }
+  document.querySelectorAll(".x-modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target.closest("[data-xclose]")) closeX(); }));
+
+  // ---------- Categorías ----------
+  let cats = [];
+  async function loadCats() {
+    $("#catError").textContent = "";
+    try { cats = (await API.catalogFacets($("#catSection").value)).map((c) => ({ name: c.name, total: c.total, newName: c.name })); }
+    catch (e) { cats = []; $("#catError").textContent = errMsg(e); }
+    renderCats();
+  }
+  function renderCats() {
+    $("#catList").innerHTML = cats.length ? cats.map((c, k) => `<div class="cat-row" data-k="${k}">
+      <div class="ord"><button type="button" data-mv="-1" ${k === 0 ? "disabled" : ""} aria-label="Subir ${esc(c.name)}">▲</button><button type="button" data-mv="1" ${k === cats.length - 1 ? "disabled" : ""} aria-label="Bajar ${esc(c.name)}">▼</button></div>
+      <input value="${esc(c.newName)}" maxlength="60" aria-label="Nombre de la categoría ${esc(c.name)}" />
+      <small>${fmtN(c.total)} prod.</small>
+      <button type="button" class="btn btn--sm btn--outline" data-ren ${c.newName === c.name ? "hidden" : ""}>Renombrar</button></div>`).join("")
+      : `<p class="muted">No hay categorías en esta sección todavía.</p>`;
+  }
+  $("#catList").addEventListener("click", async (e) => {
+    const row = e.target.closest(".cat-row"); if (!row) return;
+    const k = Number(row.dataset.k);
+    const mv = e.target.closest("[data-mv]");
+    if (mv) { const j = k + Number(mv.dataset.mv); [cats[k], cats[j]] = [cats[j], cats[k]]; renderCats(); return; }
+    if (e.target.closest("[data-ren]")) {
+      const c = cats[k];
+      try {
+        const n = await API.renameCategory($("#catSection").value, c.name, c.newName);
+        toast(`Categoría renombrada a “${c.newName}” en ${fmtN(n)} productos ✔`);
+        c.name = c.newName; renderCats();
+      } catch (err) { $("#catError").textContent = errMsg(err); }
+    }
+  });
+  $("#catList").addEventListener("input", (e) => {
+    const row = e.target.closest(".cat-row"); if (!row || e.target.tagName !== "INPUT") return;
+    const c = cats[Number(row.dataset.k)]; c.newName = e.target.value.trim();
+    row.querySelector("[data-ren]").hidden = !c.newName || c.newName === c.name;
+  });
+  $("#catSection").addEventListener("change", loadCats);
+  $("#catSave").addEventListener("click", async () => {
+    try { await API.setCategoryOrder($("#catSection").value, cats.map((c) => c.name)); toast("Orden de categorías guardado ✔ Ya se ve así en la tienda."); }
+    catch (err) { $("#catError").textContent = errMsg(err); }
+  });
+  $("#catBtn").addEventListener("click", () => { openX("catModal"); loadCats(); });
+
+  // ---------- Esperando stock ----------
+  let waits = [];
+  async function loadWaits() {
+    try { waits = await API.adminStockAlerts(); } catch (e) { $("#waitList").innerHTML = `<p class="form-error">${esc(errMsg(e))}</p>`; return; }
+    const n = waits.reduce((a, w) => a + w.waiting, 0);
+    $("#waitBadge").textContent = n; $("#waitBadge").hidden = !n;
+    $("#waitList").innerHTML = waits.length ? waits.map((w) => {
+      const inStock = w.available && (w.stock === null || w.stock === undefined || w.stock > 0);
+      return `<div class="w-item" data-pid="${esc(w.id)}"><header><b>${esc(w.name)}</b>
+        <span class="pillx ${inStock ? "pillx--green" : "pillx--red"}">${inStock ? `Hay stock${w.stock !== null && w.stock !== undefined ? ` (${fmtN(w.stock)})` : ""}` : "Sin stock"}</span>
+        <span class="muted">${w.waiting} ${w.waiting === 1 ? "persona espera" : "personas esperan"}</span></header>
+        <ul>${w.people.map((p) => `<li><span>${esc(p.name)} · ${p.is_email ? esc(p.contact) : `<a class="o-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(waNumber(p.contact))}?text=${encodeURIComponent(`Hola ${p.name.split(" ")[0]}! Te escribo de El Fortín: ya volvió "${w.name}" 🙌`)}">💬 ${esc(p.contact)}</a>`}</span>
+          <button type="button" class="btn btn--sm btn--outline" data-wdone="${esc(p.id)}">✔ Avisado</button></li>`).join("")}</ul></div>`;
+    }).join("") : `<p class="muted">Nadie está esperando productos por ahora.</p>`;
+  }
+  $("#waitList").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-wdone]"); if (!b) return;
+    b.disabled = true;
+    try { await API.markAlertsNotified([Number(b.dataset.wdone)]); await loadWaits(); } catch (err) { toast(errMsg(err), "err"); b.disabled = false; }
+  });
+  $("#waitBtn").addEventListener("click", () => { openX("waitModal"); loadWaits(); });
+
+  // ---------- Opiniones ----------
+  let revs = [];
+  const starsTxt = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  async function loadRevs() {
+    try { revs = await API.listReviews(); } catch (e) { $("#revList").innerHTML = `<p class="form-error">${esc(errMsg(e))}</p>`; return; }
+    const pend = revs.filter((r) => r.status === "pending").length;
+    $("#revBadge").textContent = pend; $("#revBadge").hidden = !pend;
+    const ST = { pending: "Pendiente", approved: "Publicada", rejected: "Rechazada" };
+    $("#revList").innerHTML = revs.length ? revs.map((r) => `<div class="r-item ${r.status === "pending" ? "is-pending" : ""}" data-rid="${esc(r.id)}">
+      <div><span class="stars">${starsTxt(r.rating)}</span> <b>${esc(r.name)}</b> <span class="muted">· ${new Date(r.created_at).toLocaleDateString("es-AR")} · ${ST[r.status]}</span></div>
+      ${r.comment ? `<div>“${esc(r.comment)}”</div>` : `<div class="muted">(sin comentario: suma al promedio pero no se muestra)</div>`}
+      <div class="r-actions">${r.status !== "approved" ? `<button class="btn btn--sm btn--primary" data-rst="approved">✔ Publicar</button>` : ""}
+        ${r.status !== "rejected" ? `<button class="btn btn--sm btn--outline" data-rst="rejected">Ocultar</button>` : ""}
+        <button class="btn btn--sm btn--outline" data-rdel>🗑️ Borrar</button></div></div>`).join("")
+      : `<p class="muted">Todavía no hay opiniones. Les aparece el formulario a los compradores cuando su pedido figura como entregado.</p>`;
+  }
+  $("#revList").addEventListener("click", async (e) => {
+    const item = e.target.closest(".r-item"); if (!item) return;
+    const id = Number(item.dataset.rid) || item.dataset.rid;
+    try {
+      const st = e.target.closest("[data-rst]");
+      if (st) { await API.setReviewStatus(id, st.dataset.rst); toast(st.dataset.rst === "approved" ? "Opinión publicada en la tienda ✔" : "Opinión oculta"); }
+      else if (e.target.closest("[data-rdel]")) { await API.deleteReview(id); toast("Opinión borrada"); }
+      else return;
+      await loadRevs();
+    } catch (err) { toast(errMsg(err), "err"); }
+  });
+  $("#revBtn").addEventListener("click", () => { openX("revModal"); loadRevs(); });
+  // contadores al entrar
+  function refreshExtraBadges() {
+    API.adminStockAlerts().then((w) => { const n = w.reduce((a, x) => a + x.waiting, 0); $("#waitBadge").textContent = n; $("#waitBadge").hidden = !n; }).catch(() => {});
+    API.listReviews().then((r) => { const n = r.filter((x) => x.status === "pending").length; $("#revBadge").textContent = n; $("#revBadge").hidden = !n; }).catch(() => {});
+  }
 
   // ---------- Ajustes de la tienda ----------
   const sf = $("#setForm");

@@ -112,6 +112,7 @@
   let settingsPromise = null;
 
   // ---------- Caja en modo demo ----------
+  const DEMO_REVIEWS = "fortin_demo_reviews_v1", DEMO_ALERTS = "fortin_demo_alerts_v1", DEMO_CATORDER = "fortin_demo_catorder_v1";
   const DEMO_SALES = "fortin_demo_sales_v1", DEMO_PURCH = "fortin_demo_purchases_v1", DEMO_COSTS = "fortin_demo_costs_v1";
   const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { throw new Error("No se pudo guardar en modo demo."); } };
@@ -414,9 +415,11 @@
     async catalogFacets(section) {
       if (isDemo) {
         const list = demoLoad().filter((p) => p.section === section);
+        const order = (loadJSON(DEMO_CATORDER, {})[section] || []);
+        const pos = (n) => { const i = order.indexOf(n.toLowerCase()); return i < 0 ? 999 : i; };
         return groupCount(list, "category").map((c) => ({
           ...c, brands: groupCount(list.filter((p) => same(p.category, c.name)), "brand"),
-        }));
+        })).sort((a, b) => pos(a.name) - pos(b.name) || a.name.localeCompare(b.name, "es"));
       }
       const { data, error } = await sb.rpc("catalog_facets", { p_section: section });
       if (error) throw error;
@@ -542,7 +545,7 @@
         const o = ordersLoad().find((x) => x.public_token === token);
         if (!o) return null;
         const { customer_phone, customer_email, address, notes, id, public_token, stock_applied, ...pub } = o;
-        return pub;
+        return { ...pub, reviewed: loadJSON(DEMO_REVIEWS, []).some((r) => r.order_id === o.id) };
       }
       const { data, error } = await sb.rpc("get_order", { p_token: token });
       if (error) throw new Error(error.message);
@@ -804,6 +807,109 @@
     },
     todayAR,
 
+    // --- Extras: avisame cuando vuelva, opiniones, categorías ---
+    async requestStockAlert(productId, name, contact) {
+      name = String(name || "").trim(); contact = String(contact || "").trim();
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+      if (name.length < 2) throw new Error("Escribí tu nombre.");
+      if (!isEmail && contact.replace(/\D/g, "").length < 8) throw new Error("Dejá un WhatsApp (con código de área) o un email.");
+      if (isDemo) {
+        const l = loadJSON(DEMO_ALERTS, []);
+        const c = isEmail ? contact.toLowerCase() : contact.replace(/\D/g, "");
+        if (!l.some((a) => a.product_id === productId && a.contact === c && !a.notified_at)) {
+          l.push({ id: Date.now(), product_id: productId, name, contact: c, is_email: isEmail, created_at: new Date().toISOString(), notified_at: null });
+          saveJSON(DEMO_ALERTS, l);
+        }
+        return { ok: true, is_email: isEmail };
+      }
+      const { data, error } = await sb.rpc("request_stock_alert", { p_product: productId, p_name: name, p_contact: contact });
+      if (error) throw new Error(/request_stock_alert|schema cache/i.test(error.message) ? "Esta función todavía no está disponible. Escribinos por WhatsApp." : error.message);
+      return data;
+    },
+    async adminStockAlerts() {
+      if (isDemo) {
+        const products = demoLoad(), map = new Map();
+        loadJSON(DEMO_ALERTS, []).filter((a) => !a.notified_at).forEach((a) => {
+          const p = products.find((x) => x.id === a.product_id); if (!p) return;
+          if (!map.has(p.id)) map.set(p.id, { id: p.id, name: p.name, stock: p.stock ?? null, available: p.available !== false, waiting: 0, people: [] });
+          const g = map.get(p.id); g.waiting++; g.people.push({ id: a.id, name: a.name, contact: a.contact, is_email: a.is_email, at: a.created_at });
+        });
+        return [...map.values()].sort((a, b) => b.waiting - a.waiting);
+      }
+      const { data, error } = await sb.rpc("admin_stock_alerts");
+      if (error) throw new Error(/admin_stock_alerts|schema cache/i.test(error.message) ? "Falta instalar supabase/extras.sql en Supabase." : error.message);
+      return data || [];
+    },
+    async markAlertsNotified(ids) {
+      if (isDemo) {
+        const l = loadJSON(DEMO_ALERTS, []); l.forEach((a) => { if (ids.includes(a.id)) a.notified_at = new Date().toISOString(); });
+        saveJSON(DEMO_ALERTS, l); return;
+      }
+      const { error } = await sb.from("stock_alerts").update({ notified_at: new Date().toISOString() }).in("id", ids);
+      if (error) throw new Error(error.message);
+    },
+    async publicReviews(limit = 6) {
+      if (isDemo) {
+        const ok = loadJSON(DEMO_REVIEWS, []).filter((r) => r.status === "approved");
+        const avg = ok.length ? Math.round((ok.reduce((a, r) => a + r.rating, 0) / ok.length) * 10) / 10 : null;
+        return { count: ok.length, average: avg, items: ok.filter((r) => r.comment).slice(-limit).reverse().map((r) => ({ ...r, at: r.created_at })) };
+      }
+      const { data, error } = await sb.rpc("public_reviews", { p_limit: limit });
+      if (error) return { count: 0, average: null, items: [] };
+      return data;
+    },
+    async submitReview(token, rating, comment) {
+      if (isDemo) {
+        const o = ordersLoad().find((x) => x.public_token === token);
+        if (!o) throw new Error("Pedido no encontrado.");
+        if (o.status !== "delivered") throw new Error("Vas a poder opinar cuando recibas tu pedido.");
+        const l = loadJSON(DEMO_REVIEWS, []);
+        if (l.some((r) => r.order_id === o.id)) throw new Error("Ya dejaste tu opinión para este pedido. ¡Gracias!");
+        const [first, second] = o.customer_name.split(" ");
+        l.push({ id: Date.now(), order_id: o.id, name: first + (second ? ` ${second[0]}.` : ""), rating, comment: String(comment || "").trim() || null, status: "pending", created_at: new Date().toISOString() });
+        saveJSON(DEMO_REVIEWS, l); return { ok: true };
+      }
+      const { data, error } = await sb.rpc("submit_review", { p_token: token, p_rating: rating, p_comment: comment || null });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async listReviews() {
+      if (isDemo) return loadJSON(DEMO_REVIEWS, []).slice().reverse();
+      const { data, error } = await sb.from("reviews").select("id,name,rating,comment,status,created_at").order("created_at", { ascending: false }).limit(200);
+      if (error) throw new Error(/reviews|schema cache/i.test(error.message) ? "Falta instalar supabase/extras.sql en Supabase." : error.message);
+      return data;
+    },
+    async setReviewStatus(id, status) {
+      if (isDemo) { const l = loadJSON(DEMO_REVIEWS, []); const r = l.find((x) => x.id === id); if (r) r.status = status; saveJSON(DEMO_REVIEWS, l); return; }
+      const { error } = await sb.from("reviews").update({ status }).eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    async deleteReview(id) {
+      if (isDemo) { saveJSON(DEMO_REVIEWS, loadJSON(DEMO_REVIEWS, []).filter((x) => x.id !== id)); return; }
+      const { error } = await sb.from("reviews").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    async setCategoryOrder(section, names) {
+      if (isDemo) { const o = loadJSON(DEMO_CATORDER, {}); o[section] = names.map((n) => n.toLowerCase()); saveJSON(DEMO_CATORDER, o); return; }
+      const { error } = await sb.rpc("set_category_order", { p_section: section, p_names: names });
+      if (error) throw new Error(/set_category_order|schema cache/i.test(error.message) ? "Falta instalar supabase/extras.sql en Supabase." : error.message);
+    },
+    async renameCategory(section, oldName, newName) {
+      newName = String(newName || "").trim();
+      if (!newName) throw new Error("Escribí el nombre nuevo.");
+      if (isDemo) {
+        const products = demoLoad(); let n = 0;
+        products.forEach((p) => { if (p.section === section && same(p.category, oldName)) { p.category = newName; n++; } });
+        demoSave(products);
+        const br = brandsLoad(); br.forEach((b) => { if (b.section === section && same(b.category, oldName)) b.category = newName; }); brandsSave(br);
+        const o = loadJSON(DEMO_CATORDER, {}); if (o[section]) { o[section] = o[section].map((k) => (k === oldName.toLowerCase() ? newName.toLowerCase() : k)); saveJSON(DEMO_CATORDER, o); }
+        return n;
+      }
+      const { data, error } = await sb.rpc("rename_category", { p_section: section, p_old: oldName, p_new: newName });
+      if (error) throw new Error(/rename_category|schema cache/i.test(error.message) ? "Falta instalar supabase/extras.sql en Supabase." : error.message);
+      return data;
+    },
+
     // --- Avisos por email ---
     async getNotifySettings() {
       if (isDemo) {
@@ -1005,7 +1111,7 @@
     },
 
     async resetDemo() {
-      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS, DEMO_ORDERS, DEMO_SALES, DEMO_PURCH, DEMO_COSTS].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
+      try { [DEMO_KEY, DEMO_BATCHES, DEMO_BRANDS, DEMO_ORDERS, DEMO_SALES, DEMO_PURCH, DEMO_COSTS, DEMO_REVIEWS, DEMO_ALERTS, DEMO_CATORDER].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorar */ }
     },
   };
 

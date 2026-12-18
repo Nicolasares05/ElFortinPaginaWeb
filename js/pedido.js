@@ -87,6 +87,16 @@
       </div>
       ${steps}
       ${next}
+      ${o.status === "delivered" && o.reviewed === false ? `
+      <form class="next review-form" id="reviewForm" novalidate>
+        <h3>⭐ ¿Qué te pareció tu compra?</h3>
+        <div class="star-pick" role="radiogroup" aria-label="Calificación">
+          ${[5, 4, 3, 2, 1].map((n) => `<label><input type="radio" name="rating" value="${n}" ${n === 5 ? "checked" : ""} /><span aria-hidden="true">★</span><b class="sr">${n} estrellas</b></label>`).join("")}
+        </div>
+        <textarea name="comment" rows="3" maxlength="500" placeholder="Contanos tu experiencia (opcional)"></textarea>
+        <button class="btn btn--primary" type="submit">Enviar opinión</button>
+        <small class="form-error" id="reviewError"></small>
+      </form>` : o.status === "delivered" && o.reviewed ? `<div class="next next--ok"><h3>💚 ¡Gracias por tu opinión!</h3><p>La vamos a publicar en la tienda.</p></div>` : ""}
       <div class="summary">
         <h3>Resumen</h3>
         <ul class="summary__items">${items}</ul>
@@ -119,6 +129,16 @@
     }
   }
 
+  view.addEventListener("submit", async (e) => {
+    if (e.target.id !== "reviewForm") return;
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector("button");
+    btn.disabled = true;
+    try {
+      await API.submitReview(token, Number(f.rating.value), f.comment.value);
+      f.outerHTML = `<div class="next next--ok"><h3>💚 ¡Gracias por tu opinión!</h3><p>La vamos a publicar en la tienda.</p></div>`;
+    } catch (err) { document.getElementById("reviewError").textContent = err.message; btn.disabled = false; }
+  });
   view.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-copy]");
     if (!b) return;
@@ -128,5 +148,5 @@
   });
 
   API.loadSettings().finally(() => load(true));
-  setInterval(() => { if (!document.hidden) load(false); }, 60000);
+  setInterval(() => { if (!document.hidden && !document.getElementById("reviewForm")) load(false); }, 60000);
 })();

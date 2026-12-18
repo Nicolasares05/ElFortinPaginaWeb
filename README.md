@@ -16,6 +16,11 @@ Tienda web de El Fortín (centro de copiado, librería y regalería, +20 años).
   - **Resumen**: este mes, mes anterior o histórico. Ingresos de la web (pedidos pagados) y del local (lo cobrado), compras, flujo de caja neto, margen bruto, cuentas por cobrar, inventario valorizado y gráfico de los últimos 6 meses.
   - **Ventas** (con costo y margen; borrar una venta devuelve el stock exacto), **Por cobrar** (quién debe, link a su WhatsApp y anotar cobros), **Compras** de mercadería y **Costos** de cada producto (no se ven en la tienda).
   - Tip: cargar los costos de todos los productos y la mercadería que ya había como compra “Inventario inicial”, si no el resultado da mejor de lo real.
+- **Extras**:
+  - **📂 Categorías** (Productos): ordenar cómo aparecen en la tienda y renombrarlas (se cambia en todos los productos y marcas).
+  - **🔔 Avisame cuando vuelva**: en un producto sin stock el cliente deja su nombre y WhatsApp o email. En el panel (**Esperando stock**) se ve quién espera qué, con link a su WhatsApp. Si dejó email y los emails al comprador están activos, se le avisa solo al reponer el stock.
+  - **⭐ Opiniones** (Pedidos): el comprador puede opinar desde “Tu pedido” cuando figura como entregado. Se publican en la tienda recién cuando el dueño las aprueba, con el promedio de estrellas.
+  - **Catálogo para Google y Meta**: `/catalogo-google.tsv` y `/catalogo-meta.csv` se arman solos con los productos que tienen precio y foto (función `api/catalogo.js` de Vercel). Ver “Catálogo para Google Shopping, Facebook e Instagram”.
 - **Ajustes** (pestaña del panel): WhatsApp de consultas y de impresiones, datos para transferencias, dirección, horarios, Google Maps, redes, y activar o desactivar el envío. Se guardan en la base de datos y se ven en la página al instante.
 - **Administradores**: en Ajustes se carga la lista de emails que pueden usar el panel. Con la lista vacía entra cualquier usuario creado en Supabase.
 - **Historial de pedidos**: cada pedido guarda quién lo confirmó, marcó pagado, listo o entregado, y cuándo. El comprador ve la fecha de cada paso en “Tu pedido”.
@@ -60,6 +65,7 @@ Correrlos **en este orden**. Todos se pueden volver a correr sin perder datos.
 | 3 | `supabase/avisos-email.sql` | Avisos y recordatorios de pedidos por email (ver “Avisos por email”) |
 | 4 | `supabase/caja.sql` | Caja: ventas en el mostrador, cobros, compras, costos y resumen |
 | 5 | `supabase/emails-extra.sql` | Emails al comprador y copia de seguridad semanal por email |
+| 6 | `supabase/extras.sql` | Orden y renombre de categorías, “Avisame cuando vuelva” y opiniones |
 
 > Regla: primero la base de datos y después la web. Si un cambio necesita SQL nuevo, correlo antes de publicar.
 
@@ -119,6 +125,19 @@ Al dueño le llega un **email cuando entra un pedido**, un **recordatorio** si u
 
 > Mientras no haya **dominio propio verificado en Resend**, solo se puede enviar desde `onboarding@resend.dev` y **al mismo email de la cuenta de Resend**. Con el dominio verificado se puede cambiar el remitente (por ej. `pedidos@dominio.com`) y sumar más destinatarios o emails al comprador.
 
+## Catálogo para Google Shopping, Facebook e Instagram
+
+La tienda publica sola un catálogo con todos los productos que tienen **precio y foto**, con precio de promo, stock y link directo a cada producto:
+
+- Google: `https://DOMINIO/catalogo-google.tsv`
+- Meta (Facebook / Instagram): `https://DOMINIO/catalogo-meta.csv`
+
+Se actualiza solo (como máximo cada 1 hora). Para usarlo:
+1. **Google Merchant Center** (merchants.google.com) → Productos → Agregar productos → **Archivo de una URL** → pegar el link de Google y elegir que lo revise todos los días.
+2. **Meta Commerce Manager** (business.facebook.com/commerce) → Catálogo → Fuentes de datos → **Feed programado** → pegar el link de Meta.
+
+> El código de barras se manda como GTIN solo si es un EAN/UPC válido. Conviene hacerlo con el dominio propio ya conectado.
+
 ## Capacidad (~10.000 productos)
 
 - La base de datos de 10.000 productos ocupa pocos MB: entra de sobra en el plan gratis (500 MB).
@@ -175,7 +194,8 @@ js/data.js          Conexión con la base de datos / modo demo
 js/main.js          Lógica de la página
 js/admin.js         Lógica del panel
 supabase/schema.sql Script de la base de datos
-scripts/build.mjs   Preparación al publicar (dominio, sitemap, datos para Google)
+scripts/build.mjs   Preparación al publicar (dominio, sitemap, datos para Google, versión de CSS/JS)
+api/catalogo.js     Catálogo para Google y Meta (función de Vercel)
 vercel.json         Configuración de Vercel (usa scripts/build.mjs, publica dist/)
 robots.txt          Reglas para buscadores (con el dominio que pone build.mjs)
 sitemap.xml         Mapa del sitio para Google

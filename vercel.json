@@ -51,5 +51,15 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/catalogo-google.tsv",
+      "destination": "/api/catalogo?formato=google"
+    },
+    {
+      "source": "/catalogo-meta.csv",
+      "destination": "/api/catalogo?formato=meta"
+    }
   ]
 }

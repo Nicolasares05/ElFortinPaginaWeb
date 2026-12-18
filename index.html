@@ -260,6 +260,18 @@
       </div>
     </section>
 
+    <!-- Opiniones -->
+    <section class="section" id="opiniones" hidden>
+      <div class="container">
+        <div class="section__head reveal">
+          <span class="eyebrow">Opiniones</span>
+          <h2>Lo que dicen nuestros clientes</h2>
+          <p class="rev-avg" id="revAvg"></p>
+        </div>
+        <div class="rev-grid" id="revGrid"></div>
+      </div>
+    </section>
+
     <!-- Contacto -->
     <section class="section" id="contacto">
       <div class="container">
@@ -351,7 +363,19 @@
           </div>
           <button class="btn btn--accent" id="mAdd"><svg class="ico" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Agregar al carrito</button>
         </div>
-        <p class="modal__out" id="mOut" hidden>Este producto no tiene stock por ahora.</p>
+        <div class="modal__out" id="mOut" hidden>
+          <p>Este producto no tiene stock por ahora.</p>
+          <form class="alert-form" id="alertForm" novalidate>
+            <b>🔔 Avisame cuando vuelva</b>
+            <div class="alert-form__row">
+              <input name="name" autocomplete="given-name" maxlength="80" placeholder="Tu nombre" aria-label="Tu nombre" />
+              <input name="contact" autocomplete="email" maxlength="120" placeholder="WhatsApp o email" aria-label="WhatsApp o email" />
+            </div>
+            <button class="btn btn--primary btn--sm" type="submit">Avisarme</button>
+            <small class="form-error" id="alertError"></small>
+          </form>
+          <p class="alert-ok" id="alertOk" hidden>¡Listo! Te avisamos apenas vuelva. 🙌</p>
+        </div>
         <div class="modal__links">
           <a class="btn btn--outline" id="mWa" target="_blank" rel="noopener">
             <svg class="ico" viewBox="0 0 24 24"><use href="#i-wa"/></svg> Consultar por WhatsApp

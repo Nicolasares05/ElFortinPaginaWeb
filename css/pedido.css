@@ -49,3 +49,15 @@ body.order-page { background: var(--blue-50); min-height: 100vh; }
 }
 
 .steps-bar li small { display: block; font-weight: 600; font-size: .68rem; color: var(--muted); margin-top: -.1rem; }
+
+.review-form { display: grid; gap: .7rem; border-color: #FDE68A; background: #FFFBEB; }
+.review-form textarea { font: inherit; border: 1.5px solid var(--line); border-radius: 12px; padding: .7rem .9rem; resize: vertical; }
+.review-form .btn { justify-self: start; }
+.star-pick { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: .2rem; }
+.star-pick label { cursor: pointer; }
+.star-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-pick span { font-size: 2rem; color: #D1D5DB; transition: color .15s; }
+.star-pick input:checked ~ span, .star-pick label:hover span, .star-pick label:hover ~ label span { color: #F5A524; }
+.star-pick label:has(input:checked) span, .star-pick label:has(input:checked) ~ label span { color: #F5A524; }
+.star-pick input:focus-visible + span { outline: 3px solid var(--orange-500); outline-offset: 2px; border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

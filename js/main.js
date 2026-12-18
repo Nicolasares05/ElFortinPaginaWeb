@@ -309,6 +309,7 @@
     $("#mQty").max = maxQty(p);
     $("#mBuy").hidden = out;
     $("#mOut").hidden = !out;
+    $("#alertForm").hidden = false; $("#alertOk").hidden = true; $("#alertError").textContent = "";
     $("#mWa").href = waLink(`Hola El Fortín! Quería consultar por "${p.name}"${hasPrice(effPrice(p)) ? ` (${price(effPrice(p))})` : ""}. ${productUrl(p)}`);
     try { history.replaceState(null, "", productUrl(p)); } catch (e) { /* ignorar */ }
     modal.hidden = false;
@@ -541,6 +542,35 @@
     else if (!cartModal.hidden) closeCart();
   });
 
+  // ---------- Avisame cuando vuelva ----------
+  $("#alertForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!current) return;
+    const f = e.target, btn = f.querySelector("button");
+    $("#alertError").textContent = "";
+    btn.disabled = true;
+    try {
+      await API.requestStockAlert(current.id, f.name.value, f.contact.value);
+      f.hidden = true; $("#alertOk").hidden = false; f.reset();
+    } catch (err) { $("#alertError").textContent = err.message || "No se pudo guardar. Probá de nuevo."; }
+    finally { btn.disabled = false; }
+  });
+
+  // ---------- Opiniones ----------
+  const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  async function loadReviews() {
+    let r;
+    try { r = await API.publicReviews(6); } catch (e) { return; }
+    if (!r || !r.count) return;
+    $("#opiniones").hidden = false;
+    $("#revAvg").innerHTML = `<span class="stars" aria-hidden="true">${stars(Math.round(r.average))}</span> <b>${String(r.average).replace(".", ",")}</b> de 5 · ${r.count} ${r.count === 1 ? "opinión" : "opiniones"}`;
+    $("#revGrid").innerHTML = r.items.map((x) => `<figure class="rev reveal">
+      <div class="stars" aria-label="${x.rating} de 5 estrellas">${stars(x.rating)}</div>
+      <blockquote>“${esc(x.comment)}”</blockquote>
+      <figcaption>${esc(x.name)} · ${new Date(x.at).toLocaleDateString("es-AR", { month: "long", year: "numeric" })}</figcaption></figure>`).join("");
+    observe($$("#revGrid .reveal"));
+  }
+
   // ---------- Link directo a un producto (?p=ID) y compartir ----------
   function productUrl(p) { return `${location.origin}${location.pathname}?p=${encodeURIComponent(p.id)}`; }
   $("#mShare").addEventListener("click", async () => {
@@ -568,6 +598,7 @@
   // ---------- Inicio ----------
   renderCartCount();
   openFromUrl();
+  loadReviews();
   loadPromos();
   const h = location.hash.slice(1);
   setSection(SECTIONS[h] ? h : "libreria", !!SECTIONS[h]);

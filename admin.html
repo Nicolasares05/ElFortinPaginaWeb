@@ -85,6 +85,8 @@
         </div>
         <div class="a-title__btns">
           <button class="btn btn--outline" id="excelBtn" title="Descarga todos los productos y marcas en un archivo de Excel">⬇ Descargar Excel</button>
+          <button class="btn btn--outline" id="catBtn">📂 Categorías</button>
+          <button class="btn btn--outline" id="waitBtn">🔔 Esperando stock <span class="a-badge" id="waitBadge" hidden>0</span></button>
           <button class="btn btn--outline" id="brandBtn">+ Agregar marca</button>
           <button class="btn btn--outline" id="bulkBtn">% Actualizar precios</button>
           <button class="btn btn--accent" id="newBtn">+ Nuevo producto</button>
@@ -132,6 +134,7 @@
           </div>
           <div class="a-title__btns">
             <button class="btn btn--outline" id="notifBtn" hidden>🔔 Avisos en esta compu</button>
+            <button class="btn btn--outline" id="revBtn">⭐ Opiniones <span class="a-badge" id="revBadge" hidden>0</span></button>
             <button class="btn btn--outline" id="mailBtn">✉️ Avisos por email</button>
           </div>
         </div>
@@ -504,6 +507,45 @@
         <div id="bulkHist"></div>
       </div>
     </form>
+  </div>
+
+  <!-- Categorías -->
+  <div class="modal x-modal" id="catModal" hidden>
+    <div class="modal__backdrop" data-xclose></div>
+    <div class="bulk card form">
+      <div class="bulk__head">
+        <div><h2>Categorías</h2><p class="muted">Ordená cómo aparecen en la tienda y cambiales el nombre (se cambia en todos los productos).</p></div>
+        <button type="button" class="modal__close" data-xclose aria-label="Cerrar">✕</button>
+      </div>
+      <label>Sección<select id="catSection"><option value="libreria">Librería</option><option value="regaleria">Regalería</option></select></label>
+      <div class="cat-list" id="catList"></div>
+      <p class="form-error" id="catError" role="alert"></p>
+      <div class="bulk__btns"><button type="button" class="btn btn--outline" data-xclose>Cerrar</button><button type="button" class="btn btn--primary" id="catSave">Guardar orden</button></div>
+    </div>
+  </div>
+
+  <!-- Esperando stock -->
+  <div class="modal x-modal" id="waitModal" hidden>
+    <div class="modal__backdrop" data-xclose></div>
+    <div class="bulk card form">
+      <div class="bulk__head">
+        <div><h2>Esperando stock</h2><p class="muted">Clientes que pidieron “Avisame cuando vuelva”. Si dejaron email y los emails al comprador están activos, se les avisa solo al reponer el stock. A los de WhatsApp escribiles vos y marcalos como avisados.</p></div>
+        <button type="button" class="modal__close" data-xclose aria-label="Cerrar">✕</button>
+      </div>
+      <div id="waitList"></div>
+    </div>
+  </div>
+
+  <!-- Opiniones -->
+  <div class="modal x-modal" id="revModal" hidden>
+    <div class="modal__backdrop" data-xclose></div>
+    <div class="bulk card form">
+      <div class="bulk__head">
+        <div><h2>Opiniones de clientes</h2><p class="muted">Solo pueden opinar quienes recibieron su pedido. Aparecen en la tienda recién cuando las aprobás.</p></div>
+        <button type="button" class="modal__close" data-xclose aria-label="Cerrar">✕</button>
+      </div>
+      <div id="revList"></div>
+    </div>
   </div>
 
   <!-- Avisos por email -->
